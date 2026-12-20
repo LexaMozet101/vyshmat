@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ru">
+<!-- Made with the Bang Motion skill by Bang Tutorial (https://youtube.com/bangtutorial) - MIT -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ролик: многочлены Тейлора прилипают к синусу</title>
+<!--
+  Ролик к теме «Высшие производные и формула Тейлора» (вопрос 44). 32 с, 16:9, без звука.
+  Главная мысль: многочлен Маклорена синуса P₁, P₃, P₅, P₇, P₉ получается из предыдущего добавкой одного члена,
+  и с каждым членом участок около нуля, где он совпадает с синусом (|sin x − Pₙ(x)| < 0,1), становится шире.
+  В конце — формула Тейлора f(x) = Σ f⁽ᵏ⁾(x₀)/k!·(x − x₀)ᵏ + Rₙ(x), Rₙ(x) = f(x) − Pₙ(x) = o((x − x₀)ⁿ).
+  Границы подсвеченного участка считаются в коде из того же многочлена, что нарисован (функция band).
+  Всё, что видно в кадре, считается из времени шкалы tl.time() (никаких Date.now / Math.random),
+  поэтому кадр всегда один и тот же: можно листать (?debug=1) и снимать покадрово (?clean=1).
+  Цвета как в анимации «taylor-poly» на странице темы: функция — второй цвет (cb), многочлен — третий (cc) пунктиром,
+  точка x₀ — первый (ca); участок, где ошибка меньше 0,1, — цвет pos.
+-->
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg1,#141516)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:var(--f-label);
+  background:radial-gradient(120% 95% at 28% 100%,var(--bg2),var(--bg1) 70%)}
+#stage svg{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.view{position:absolute;inset:0}
+.view.off{visibility:hidden}
+/* призрачные знаки на заднем плане: медленно плывут, под текстом почти не видны */
+#ghosts{position:absolute;inset:0;pointer-events:none}
+#ghosts span{position:absolute;left:0;top:0;font-family:var(--f-disp);font-size:280px;line-height:1;color:var(--ghost);white-space:nowrap}
+/* цвета через классы: переменные темы работают и в SVG */
+.f-a{fill:var(--ca)}.f-b{fill:var(--cb)}.f-c{fill:var(--cc)}.f-pos{fill:var(--pos)}.f-neg{fill:var(--neg)}.f-ink{fill:var(--ink)}.f-mute{fill:var(--mute)}
+.s-a{stroke:var(--ca)}.s-b{stroke:var(--cb)}.s-c{stroke:var(--cc)}.s-pos{stroke:var(--pos)}.s-neg{stroke:var(--neg)}.s-ink{stroke:var(--ink)}.s-mute{stroke:var(--mute)}
+.gl{stroke:var(--grid);stroke-width:2}.ax{stroke:var(--axis);stroke-width:3}
+.vlab{font-family:var(--f-math);font-style:italic;font-weight:700;font-size:60px;paint-order:stroke;stroke:var(--bg1);stroke-width:10px;stroke-linejoin:round}
+.wlab{font-family:var(--f-label);font-size:44px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round}
+.num{font-family:var(--f-math);font-size:60px;font-weight:500;font-variant-numeric:tabular-nums}
+.sub{font-family:var(--f-math);font-size:48px;font-weight:500;fill:var(--mute);font-variant-numeric:tabular-nums}
+.bar{stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.dash{fill:none;stroke:var(--mute);stroke-width:3;stroke-dasharray:14 12}
+/* свои классы ролика: подписи-формулы с обводкой под цвет фона */
+.mlab{font-family:var(--f-math);font-weight:500;paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round;font-variant-numeric:tabular-nums}
+.tick{font-family:var(--f-math);font-size:44px;fill:var(--mute);paint-order:stroke;stroke:var(--bg1);stroke-width:10px;stroke-linejoin:round}
+/* в .big нет кегля и цвета: их задают атрибуты и классы f-* у каждого куска формулы */
+.big{font-family:var(--f-math);font-weight:500}
+/* большая фраза: один уровень текста, плюс подписи внутри мира */
+.say{position:absolute;font-family:var(--f-disp);font-weight:var(--disp-w);font-size:96px;line-height:1.05;letter-spacing:var(--disp-ls);
+  color:var(--ink);text-shadow:var(--tshadow);white-space:nowrap;opacity:0}
+.tl{left:120px;top:88px}.bl{left:120px;bottom:78px}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(95% 95% at 50% 50%,transparent 60%,var(--vig))}
+#fade{position:absolute;inset:0;pointer-events:none;background:var(--bg1);opacity:0}
+#dbg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;gap:12px;align-items:center;padding:10px 16px;border-radius:14px;
+  background:rgba(14,16,22,.9);color:#cfd5e3;font:13px system-ui;z-index:50}
+#dbg input{width:420px}#dbg span{font-variant-numeric:tabular-nums;min-width:6ch}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <radialGradient id="gGlow"><stop offset="0" style="stop-color:var(--glow)"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient>
+    <clipPath id="plotClip"><rect x="100" y="220" width="1720" height="680"/></clipPath>
+  </defs></svg>
+  <div id="ghosts"><span>Σ</span><span>n!</span><span>x³</span><span>sin</span><span>k!</span></div>
+
+  <!-- ВИД: график синуса и его многочлены Маклорена -->
+  <div id="vMain" class="view"><svg viewBox="0 0 1920 1080">
+    <g id="plot">
+      <circle id="pGlow" r="520" cx="960" cy="560" fill="url(#gGlow)"/>
+      <g clip-path="url(#plotClip)">
+        <g id="pBand"></g>
+        <g id="pGrid"></g>
+        <path id="pSin" fill="none" class="s-b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+        <path id="pPoly" fill="none" class="s-c" stroke-width="6" stroke-dasharray="22 14" stroke-linejoin="round"/>
+        <g id="pMarks"></g>
+      </g>
+      <g id="pLabels"></g>
+    </g>
+    <g id="cap"></g>
+    <g id="formula"></g>
+  </svg></div>
+
+  <div id="vig"></div>
+  <div id="ui">
+    <div class="say tl" id="s1">Возьмём синус около нуля</div>
+    <div class="say tl" id="s2">Сначала касательная y = x</div>
+    <div class="say tl" id="s3">С новым членом участок длиннее</div>
+    <div class="say tl" id="s4">Выше степень, шире участок</div>
+    <div class="say tl" id="s5">Совпадают все производные в нуле</div>
+    <div class="say tl" id="s6">Это формула Тейлора</div>
+  </div>
+  <div id="fade"></div>
+  <div id="dbg"><button id="dPlay">Pause</button><input id="dScrub" type="range" min="0" max="1000" value="0"><span id="dClock">0.00s</span></div>
+</div>
+
+<script src="assets/vendor/gsap.min.js"></script>
+<script>
+/* ================= оформление: три палитры сайта =================
+   cb — функция (синус), cc — многочлен Тейлора, ca — точка разложения x₀, pos — участок, где ошибка меньше 0,1. */
+const TH = {
+  museum: {bg1:'#141516',bg2:'#272a2c',ink:'#ebe4d4',mute:'#a49d8e',ca:'#e6cf98',cb:'#8fb6d9',cc:'#e0866a',pos:'#a6cf8c',neg:'#e0866a',
+           grid:'rgba(201,164,92,.10)',axis:'rgba(201,164,92,.40)',glow:'rgba(201,164,92,.20)',ghost:'rgba(201,164,92,.05)',vig:'rgba(0,0,0,.55)',
+           tshadow:'0 4px 24px rgba(0,0,0,.6)','f-disp':"'Playfair Display Variable', Georgia, serif",'f-label':"'Literata Variable', Georgia, serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':500,'disp-ls':'0'},
+  depth:  {bg1:'#050608',bg2:'#0f1524',ink:'#e6ebf5',mute:'#8e97ab',ca:'#8db0ff',cb:'#5fe0e0',cc:'#ff8a6b',pos:'#b5f07a',neg:'#ff8a6b',
+           grid:'rgba(90,140,255,.10)',axis:'rgba(90,140,255,.46)',glow:'rgba(47,102,240,.30)',ghost:'rgba(90,140,255,.06)',vig:'rgba(0,0,0,.6)',
+           tshadow:'0 0 28px rgba(47,102,240,.35)','f-disp':"'Forum', Georgia, serif",'f-label':"'Golos Text Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'.01em'},
+  fog:    {bg1:'#08120f',bg2:'#16291f',ink:'#e3efe9',mute:'#95aba3',ca:'#8fe3c0',cb:'#9cc8ff',cc:'#f0a07a',pos:'#e8e08a',neg:'#f0a07a',
+           grid:'rgba(170,230,205,.09)',axis:'rgba(143,227,192,.38)',glow:'rgba(143,227,192,.17)',ghost:'rgba(170,230,205,.05)',vig:'rgba(0,0,0,.5)',
+           tshadow:'0 4px 24px rgba(0,0,0,.55)','f-disp':"'Literata Variable', Georgia, serif",'f-label':"'Manrope Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'0'}
+};
+const $ = s => document.querySelector(s), stage = $('#stage');
+let theme = '';
+function detectTheme() {
+  const p = new URLSearchParams(location.search).get('theme');
+  if (p && TH[p]) return p;
+  try { const d = parent !== window && parent.document.documentElement.dataset.theme; if (d && TH[d]) return d; } catch (e) { /* другой источник — без темы родителя */ }
+  try { const s = localStorage.getItem('vyshmat.theme'); if (s && TH[s]) return s; } catch (e) { /* хранилище недоступно */ }
+  return 'depth';
+}
+function applyTheme() {
+  const id = detectTheme(); if (id === theme) return; theme = id;
+  for (const [k, v] of Object.entries(TH[id])) stage.style.setProperty('--' + k, v);
+  document.documentElement.style.setProperty('--bg1', TH[id].bg1);
+}
+applyTheme(); setInterval(applyTheme, 500);   // тема сайта поменялась — ролик перекрашивается
+
+/* ================= основа ================= */
+const W = 1920, H = 1080, DUR = 32, NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const win = (t, a, b, fi = .4, fo = .4) => Math.min(smooth(ramp(t, a, a + fi)), 1 - smooth(ramp(t, b - fo, b)));
+const lerp = (a, b, u) => a + (b - a) * u;
+function fit() { const s = Math.min(innerWidth / W, innerHeight / H); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+function text(parent, cls, str, attrs = {}) { const e = S('text', { class: cls, ...attrs }, parent); e.textContent = str; return e; }
+
+/* граница участка для табло: модуль округляем ВНИЗ до сотых, чтобы надпись «|x| < r» оставалась верной; минус настоящий */
+function fmt2(v) {
+  const m = Math.floor(Math.abs(v) * 100 + 1e-9) / 100;
+  return (v < 0 && m > 0 ? '−' : '') + m.toFixed(2).replace('.', ',');
+}
+
+/* текст с верхними и нижними индексами: части [строка, 'sup'|'sub'|'', класс цвета].
+   Индекс — tspan со сдвигом dy и кеглем не меньше 40 px. Возвращает текст и список tspan. */
+function rich(parent, cls, size, parts, attrs = {}) {
+  const el = S('text', { class: cls, 'font-size': size, ...attrs }, parent);
+  const small = Math.max(40, Math.round(size * .66)), SH = { sup: -size * .42, sub: size * .22, '': 0 };
+  let cur = 0; const spans = [];
+  for (const [str, kind = '', col] of parts) {
+    const sh = SH[kind], sp = S('tspan', { dy: (sh - cur).toFixed(1) }, el);
+    if (kind) sp.setAttribute('font-size', small);
+    if (col) sp.setAttribute('class', col);
+    sp.textContent = str; cur = sh; spans.push(sp);
+  }
+  if (cur) { const sp = S('tspan', { dy: (-cur).toFixed(1) }, el); sp.textContent = '​'; }
+  return { el, spans };
+}
+
+/* ================= математика: синус и его многочлены Маклорена ================= */
+const fact = n => n <= 1 ? 1 : n * fact(n - 1);
+const DEG = [1, 3, 5, 7, 9];
+const COEF = k => (((k - 1) / 2) % 2 ? -1 : 1) / fact(k);       // sin x = x − x³/3! + x⁵/5! − …
+/* многочлен на экране: Σ w_k·c_k·x^k; w_k плавно идёт 0 → 1, когда добавляется член степени k */
+function polyAt(x, w) { let s = 0; DEG.forEach((k, i) => { if (w[i]) s += w[i] * COEF(k) * Math.pow(x, k); }); return s; }
+const ERR = 0.1;
+/* участок около нуля, где |sin x − P(x)| < 0,1: идём от нуля в каждую сторону до первой точки с ошибкой ≥ 0,1, потом уточняем делением пополам */
+function band(w) {
+  const bad = x => Math.abs(Math.sin(x) - polyAt(x, w)) >= ERR, LIM = 2 * Math.PI * 1.05, STEP = .004;
+  const side = sg => {
+    let x = 0; while (x < LIM && !bad(sg * (x + STEP))) x += STEP;
+    if (x >= LIM) return sg * LIM;
+    let a = x, b = x + STEP; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (bad(sg * m)) b = m; else a = m; }
+    return sg * a;
+  };
+  return [side(-1), side(1)];
+}
+
+/* ================= график ================= */
+const PX0 = 960, PY0 = 560, UX = 133, UY = 150;      // начало координат на экране и длина единицы по x и по y
+const CLIP = { l: 100, r: 1820, t: 220, b: 900 };
+let Z = 1;                                            // приближение камеры
+const X = u => PX0 + u * UX * Z, Y = v => PY0 - v * UY * Z;
+/* камера: ключи [время, приближение]; между ключами — плавно */
+const CAM = [[0, 1], [3.6, 1], [5.0, 1.6], [11.4, 1.6], [14.2, 1]];
+function zoomAt(t) {
+  let i = 0; while (i < CAM.length - 1 && t > CAM[i + 1][0]) i++;
+  const a = CAM[i], b = CAM[Math.min(i + 1, CAM.length - 1)];
+  return b === a ? a[1] : lerp(a[1], b[1], smooth(ramp(t, a[0], b[0])));
+}
+function pathOf(fn, u0, u1, N = 720) {
+  const lo = (CLIP.l - 40 - PX0) / (UX * Z), hi = (CLIP.r + 40 - PX0) / (UX * Z);
+  const a = Math.max(u0, lo), b = Math.min(u1, hi); if (b <= a) return '';
+  let d = '';
+  for (let i = 0; i <= N; i++) {
+    const u = a + (b - a) * i / N, yy = clamp(Y(fn(u)), -3000, 4000);
+    d += (i ? 'L' : 'M') + X(u).toFixed(1) + ',' + yy.toFixed(1);
+  }
+  return d;
+}
+
+const pGrid = $('#pGrid'), pBand = $('#pBand'), pMarks = $('#pMarks'), pLabels = $('#pLabels');
+const gridV = Array.from({ length: 25 }, () => S('line', { class: 'gl' }, pGrid));          // вертикали x = −12…12
+const gridH = Array.from({ length: 9 }, () => S('line', { class: 'gl' }, pGrid));           // горизонтали y = −4…4
+const axX = S('line', { class: 'ax' }, pGrid), axY = S('line', { class: 'ax' }, pGrid);
+const PI_T = [-2, -1, 1, 2];
+const piTicks = PI_T.map(() => S('line', { class: 's-mute', 'stroke-width': 3 }, pGrid));
+const piLabs = PI_T.map(k => text(pLabels, 'tick', (k < 0 ? '−' : '') + (Math.abs(k) === 1 ? '' : Math.abs(k)) + 'π', { 'text-anchor': 'middle' }));
+const yLabs = [1, -1].map(v => text(pLabels, 'tick', v < 0 ? '−1' : '1', { 'text-anchor': 'end' }));
+
+const bandRect = S('rect', { class: 'f-pos' }, pBand);
+const bandL = S('line', { class: 's-pos', 'stroke-width': 3, 'stroke-dasharray': '10 10' }, pBand);
+const bandR = S('line', { class: 's-pos', 'stroke-width': 3, 'stroke-dasharray': '10 10' }, pBand);
+const bandAx = S('line', { class: 's-pos', 'stroke-width': 9, 'stroke-linecap': 'round' }, pMarks);
+const dot0 = S('circle', { r: 11, class: 'f-a', stroke: 'var(--bg1)', 'stroke-width': 4 }, pMarks);
+const lab0 = rich(pLabels, 'mlab f-a', 52, [['x'], ['0', 'sub'], [' = 0']]);
+const labBL = text(pLabels, 'mlab f-pos', '', { 'font-size': 46, 'text-anchor': 'middle' });
+const labBR = text(pLabels, 'mlab f-pos', '', { 'font-size': 46, 'text-anchor': 'middle' });
+const labSin = rich(pLabels, 'mlab f-b', 56, [['y = sin x']]);
+
+/* подпись многочлена внизу слева: P_n(x) = x − x³/3! + …; каждый член проявляется вместе с ростом своего веса */
+const CAP = $('#cap');
+const capParts = [['P'], ['1', 'sub'], ['(x) = '], ['x']];
+const termAt = [3];                                    // индекс первого tspan каждого члена
+DEG.slice(1).forEach((k, i) => {
+  termAt.push(capParts.length);
+  capParts.push([i % 2 ? ' + ' : ' − '], ['x'], [String(k), 'sup'], ['/' + k + '!']);
+});
+const capT = rich(CAP, 'mlab f-c', 64, capParts, { x: 120, y: 1010 });
+/* легенда внизу справа: цвет участка и его смысл */
+const legSw = S('rect', { class: 'f-pos', x: 0, y: 0, width: 44, height: 30, rx: 6 }, CAP);
+const legT = rich(CAP, 'mlab f-pos', 48, [['|sin x − P'], ['1', 'sub'], ['(x)| < 0,1']], { x: 1800, y: 1006, 'text-anchor': 'end' });
+
+function renderPlot(t) {
+  Z = zoomAt(t);
+  const plotOp = 1 - .9 * smooth(ramp(t, 23.2, 24.0));
+  $('#plot').setAttribute('opacity', plotOp.toFixed(3));
+  const gOp = smooth(ramp(t, 0, .9));
+  pGrid.setAttribute('opacity', gOp);
+  gridV.forEach((el, i) => { const u = i - 12; el.setAttribute('x1', X(u)); el.setAttribute('x2', X(u)); el.setAttribute('y1', CLIP.t); el.setAttribute('y2', CLIP.b); });
+  gridH.forEach((el, i) => { const v = i - 4; el.setAttribute('y1', Y(v)); el.setAttribute('y2', Y(v)); el.setAttribute('x1', CLIP.l); el.setAttribute('x2', CLIP.r); });
+  axX.setAttribute('x1', CLIP.l); axX.setAttribute('x2', CLIP.r); axX.setAttribute('y1', Y(0)); axX.setAttribute('y2', Y(0));
+  axY.setAttribute('x1', X(0)); axY.setAttribute('x2', X(0)); axY.setAttribute('y1', CLIP.t); axY.setAttribute('y2', CLIP.b);
+  PI_T.forEach((k, i) => {
+    const x = X(k * Math.PI), inside = x > CLIP.l + 40 && x < CLIP.r - 40;
+    const tk = piTicks[i]; tk.setAttribute('x1', x); tk.setAttribute('x2', x); tk.setAttribute('y1', Y(0) - 12); tk.setAttribute('y2', Y(0) + 12);
+    tk.setAttribute('opacity', inside ? 1 : 0);
+    piLabs[i].setAttribute('x', x); piLabs[i].setAttribute('y', Y(0) + 58); piLabs[i].setAttribute('opacity', inside ? gOp : 0);
+  });
+  yLabs.forEach((el, i) => { const v = i ? -1 : 1; el.setAttribute('x', X(0) - 18); el.setAttribute('y', Y(v) + 15); el.setAttribute('opacity', gOp); });
+
+  // синус рисуется слева направо
+  const sp = smooth(ramp(t, .5, 2.4));
+  $('#pSin').setAttribute('d', pathOf(Math.sin, -2 * Math.PI, -2 * Math.PI + 4 * Math.PI * sp));
+  $('#pSin').setAttribute('opacity', sp > 0 ? 1 : 0);
+  const ls = labSin.el; ls.setAttribute('x', X(Math.PI / 2) - 40); ls.setAttribute('y', Y(1) - 34);
+  ls.setAttribute('opacity', smooth(ramp(t, 2.0, 2.6)) * (1 - smooth(ramp(t, 3.4, 3.9))));
+
+  // точка разложения x₀ = 0
+  const d0 = smooth(ramp(t, 2.2, 2.7));
+  dot0.setAttribute('cx', X(0)); dot0.setAttribute('cy', Y(0)); dot0.setAttribute('opacity', d0 * (1 - smooth(ramp(t, 23.2, 23.8))));
+  lab0.el.setAttribute('x', X(0) + 22); lab0.el.setAttribute('y', Y(0) + 66); lab0.el.setAttribute('opacity', d0 * (1 - smooth(ramp(t, 5.0, 5.5))));
+
+  // многочлен: веса членов x, x³, …, x⁹ растут по очереди (P₀ = 0 лежит на оси и поворачивается в касательную)
+  const w = MORPH.map(([a, b]) => smooth(ramp(t, a, b)));
+  $('#pPoly').setAttribute('d', pathOf(x => polyAt(x, w), -7, 7));
+  $('#pPoly').setAttribute('opacity', smooth(ramp(t, 3.9, 4.3)));
+  let n = 1; DEG.forEach((k, i) => { if (w[i] > .5) n = k; });
+
+  // подсвеченный участок, где |sin x − P(x)| < 0,1
+  const [rl, rr] = band(w), bo = smooth(ramp(t, 5.4, 6.0));
+  bandRect.setAttribute('x', X(rl)); bandRect.setAttribute('width', X(rr) - X(rl)); bandRect.setAttribute('y', CLIP.t); bandRect.setAttribute('height', CLIP.b - CLIP.t);
+  bandRect.setAttribute('fill-opacity', (.12 * bo).toFixed(3));
+  for (const [el, u] of [[bandL, rl], [bandR, rr]]) { el.setAttribute('x1', X(u)); el.setAttribute('x2', X(u)); el.setAttribute('y1', CLIP.t); el.setAttribute('y2', CLIP.b); el.setAttribute('opacity', bo * .8); }
+  bandAx.setAttribute('x1', X(rl)); bandAx.setAttribute('x2', X(rr)); bandAx.setAttribute('y1', Y(0)); bandAx.setAttribute('y2', Y(0)); bandAx.setAttribute('opacity', bo * .9);
+  labBL.textContent = fmt2(rl); labBR.textContent = fmt2(rr);
+  labBL.setAttribute('x', X(rl)); labBR.setAttribute('x', X(rr));
+  labBL.setAttribute('y', CLIP.t + 52); labBR.setAttribute('y', CLIP.t + 52);
+  labBL.setAttribute('opacity', bo); labBR.setAttribute('opacity', bo);
+  $('#pGlow').setAttribute('opacity', .5 + .5 * bo);
+
+  // подпись многочлена и легенда
+  const capOp = smooth(ramp(t, 4.2, 4.7)) * (1 - smooth(ramp(t, 23.2, 23.8)));
+  CAP.setAttribute('opacity', capOp.toFixed(3));
+  capT.spans[1].textContent = String(n); legT.spans[1].textContent = String(n);
+  capT.spans[3].setAttribute('opacity', w[0]);
+  for (let i = 1; i < DEG.length; i++) for (let j = 0; j < 4; j++) capT.spans[termAt[i] + j].setAttribute('opacity', w[i]);
+  const lo = smooth(ramp(t, 5.6, 6.2));
+  legT.el.setAttribute('opacity', lo);
+  const lw = legT.el.getComputedTextLength ? legT.el.getComputedTextLength() : 460;
+  legSw.setAttribute('x', 1800 - lw - 64); legSw.setAttribute('y', 973); legSw.setAttribute('opacity', lo * .6);
+}
+/* когда растёт каждый член: [начало, конец] для x, x³, x⁵, x⁷, x⁹ */
+const MORPH = [[4.2, 5.4], [8.2, 9.6], [11.8, 13.2], [15.2, 16.6], [18.6, 20.0]];
+
+/* ================= итог: формула Тейлора ================= */
+const FG = $('#formula'), FY = 560;
+const fx = [], fxBase = [];                            // куски формулы по порядку появления и их исходный сдвиг
+function buildFormula() {
+  FG.textContent = ''; fx.length = 0;
+  const g = () => { const e = S('g', {}, FG); fx.push(e); return e; };
+  const g1 = g(), g2 = g(), g3 = g(), g4 = g(), g5 = g();
+  const a = rich(g1, 'big f-ink', 76, [['f(x)', '', 'f-b'], [' =']], { x: 0, y: FY });
+  let x = a.el.getComputedTextLength() + 30;
+  // знак суммы с пределами
+  const sig = text(g2, 'big f-c', 'Σ', { 'font-size': 150, x, y: FY + 50 });
+  const sw = sig.getComputedTextLength(), sc = x + sw / 2;
+  text(g2, 'big f-c', 'n', { 'font-size': 44, x: sc, y: FY - 92, 'text-anchor': 'middle' });
+  rich(g2, 'big f-c', 44, [['k = 0']], { x: sc, y: FY + 108, 'text-anchor': 'middle' });
+  x += sw + 24;
+  // дробь f⁽ᵏ⁾(x₀) / k!
+  const num = rich(g3, 'big f-c', 68, [['f\u2009'], ['(k)', 'sup'], ['(x'], ['0', 'sub'], [')']], { y: FY - 46, 'text-anchor': 'middle' });
+  const den = text(g3, 'big f-c', 'k!', { 'font-size': 68, y: FY + 64, 'text-anchor': 'middle' });
+  const fw = Math.max(num.el.getComputedTextLength(), den.getComputedTextLength()) + 24;
+  num.el.setAttribute('x', x + fw / 2); den.setAttribute('x', x + fw / 2);
+  S('line', { class: 's-c', 'stroke-width': 4, 'stroke-linecap': 'round', x1: x, x2: x + fw, y1: FY - 22, y2: FY - 22 }, g3);
+  x += fw + 30;
+  const tail = rich(g4, 'big f-c', 76, [['· (x − x'], ['0', 'sub'], [')'], ['k', 'sup']], { x, y: FY });
+  x += tail.el.getComputedTextLength() + 16;
+  rich(g5, 'big f-ink', 76, [['+ R'], ['n', 'sub'], ['(x)']], { x, y: FY });
+  const wAll = x + g5.getBBox().width;
+  FG.setAttribute('transform', `translate(${((W - wAll) / 2).toFixed(1)} 0)`);
+  // расшифровка остатка — по центру кадра (без сдвига группы)
+  const r = S('g', {}, FG); fx.push(r);
+  r.setAttribute('transform', `translate(${(-(W - wAll) / 2).toFixed(1)} 0)`);
+  rich(r, 'sub', 48, [['R'], ['n', 'sub'], ['(x) = f(x) − P'], ['n', 'sub'], ['(x) = o((x − x'], ['0', 'sub'], [')'], ['n', 'sup'], [')']], { x: W / 2, y: FY + 210, 'text-anchor': 'middle' });
+  rich(r, 'sub', 48, [['у синуса x'], ['0', 'sub'], [' = 0: это и есть P'], ['1', 'sub'], [', P'], ['3', 'sub'], [', …, P'], ['9', 'sub']], { x: W / 2, y: FY + 290, 'text-anchor': 'middle' });
+  fx.forEach((e, i) => { fxBase[i] = e.getAttribute('transform') || ''; });
+}
+function renderFormula(t) {
+  fx.forEach((g, i) => {
+    const u = smooth(ramp(t, 24.0 + i * .28, 24.8 + i * .28));
+    g.setAttribute('opacity', u.toFixed(3));
+    g.setAttribute('transform', fxBase[i] + ` translate(0 ${(30 * (1 - u)).toFixed(1)})`);
+  });
+}
+
+/* призрачные знаки: медленный дрейф (функция времени), без случайности */
+const GH = [...document.querySelectorAll('#ghosts span')];
+const GP = [[1180, 60, .11, 0], [80, 560, .09, 1.7], [1520, 760, .13, 3.1], [700, 300, .07, 4.4], [1300, 420, .1, 5.6]];
+function renderGhosts(t) {
+  GH.forEach((el, i) => { const [x, y, f, ph] = GP[i];
+    el.style.transform = `translate(${(x + 46 * Math.sin(f * t + ph)).toFixed(1)}px, ${(y + 22 * Math.cos(f * .8 * t + ph)).toFixed(1)}px)`; });
+}
+
+/* ================= шкала: большие фразы ================= */
+const tl = gsap.timeline({ paused: true });
+/* вход с размытием по направлению движения; выход быстрее входа */
+function say(sel, tIn, tOut, from = 'left') {
+  const dx = from === 'left' ? -90 : from === 'right' ? 90 : 0, dy = from === 'up' ? -60 : from === 'down' ? 60 : 0;
+  tl.fromTo(sel, { opacity: 0, x: dx, y: dy, filter: 'blur(16px)' }, { opacity: 1, x: 0, y: 0, filter: 'blur(0px)', duration: .8, ease: 'power4.out', immediateRender: false }, tIn);
+  tl.to(sel, { opacity: 0, y: -40, filter: 'blur(12px)', duration: .4, ease: 'power2.in' }, tOut);
+}
+say('#s1', .5, 3.5, 'left');
+say('#s2', 4.1, 7.6, 'down');
+say('#s3', 8.1, 11.3, 'left');
+say('#s4', 11.8, 18.1, 'down');
+say('#s5', 18.6, 22.7, 'left');
+say('#s6', 23.6, 31.2, 'up');
+tl.to({}, { duration: .01 }, DUR);
+
+let built = false;
+function render() {
+  const t = tl.time();
+  renderPlot(t); if (built) renderFormula(t); renderGhosts(t);
+  $('#fade').style.opacity = Math.max(1 - smooth(ramp(t, 0, .5)), smooth(ramp(t, 31.4, 32))).toFixed(3);
+}
+gsap.ticker.add(render);
+
+/* ================= управление: автозапуск и повтор, без плеера =================
+   Пауза бывает по трём причинам: зритель нажал «Пауза» (кнопка под роликом на сайте или пробел),
+   ролик ушёл с экрана (зачем крутить невидимое) или в системе включено «уменьшить движение» —
+   тогда ролик сам не запускается и показывает итоговый кадр с формулой Тейлора. */
+const q = new URLSearchParams(location.search);
+const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const REST_FRAME = 28;
+let userPaused = REDUCE || q.has('clean'), onScreen = true, started = false;
+function postState() { if (parent !== window) parent.postMessage({ vyshmat: 'video-state', paused: userPaused }, '*'); }
+function sync() {
+  if (!started) return;
+  const run = !userPaused && onScreen;
+  if (run && tl.paused()) tl.play(); else if (!run && !tl.paused()) tl.pause();
+}
+let atRest = false;                          // стоим на итоговом кадре из-за «уменьшить движение»
+function toggle() { userPaused = !userPaused; if (!userPaused && atRest) { atRest = false; tl.time(0); } sync(); postState(); }
+function start() { tl.play(0); }
+tl.eventCallback('onComplete', () => { if (!userPaused && onScreen) start(); });
+window.OPENER = { W, H, DURATION: DUR, tl, ready: false, seek(t) { tl.pause(t, false); render(); }, play: start, seekFrame(t) { this.seek(t); return Promise.resolve(); } };
+addEventListener('keydown', e => {
+  if (/^[rR]$/.test(e.key)) { userPaused = false; start(); postState(); }
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+});
+addEventListener('message', e => { const d = e.data; if (e.source === parent && d && d.vyshmat === 'video' && d.cmd === 'toggle') toggle(); });
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; sync(); }).observe(stage);
+if (q.has('debug')) {
+  const dbg = $('#dbg'); dbg.style.display = 'flex'; const sc = $('#dScrub'), ck = $('#dClock'); let drag = false;
+  gsap.ticker.add(() => { if (!drag) sc.value = String(tl.time() / DUR * 1000); ck.textContent = tl.time().toFixed(2) + 's'; $('#dPlay').textContent = tl.paused() ? 'Play' : 'Pause'; });
+  sc.addEventListener('pointerdown', () => { drag = true; tl.pause(); }); addEventListener('pointerup', () => drag = false);
+  sc.addEventListener('input', () => { tl.pause(); tl.time(sc.value / 1000 * DUR); }); $('#dPlay').onclick = () => tl.paused() ? tl.play() : tl.pause();
+}
+/* шрифт формул с греческой Σ подгружаем заранее: формулу раскладываем по ширине букв */
+Promise.all([document.fonts.load("76px 'Literata Variable'", 'Σf(x)k!−·'), document.fonts.load("500 76px 'Literata Variable'", 'Σ')]).catch(() => {}).then(() => document.fonts.ready).then(() => {
+  buildFormula(); built = true;              // формулу раскладываем по ширине букв, поэтому после загрузки шрифтов
+  started = true;
+  if (REDUCE && !q.has("clean")) { window.OPENER.seek(REST_FRAME); atRest = true; } else render();
+  window.OPENER.ready = true;
+  if (!userPaused) start();
+  postState();
+});
+</script>
+</body>
+</html>

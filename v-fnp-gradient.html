@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ru">
+<!-- Made with the Bang Motion skill by Bang Tutorial (https://youtube.com/bangtutorial) - MIT -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ролик: градиент и производная по направлению</title>
+<!--
+  Ролик к теме «Касательная плоскость, градиент, производная по направлению» (вопросы 53–54). 34 с, 16:9, без звука.
+  Главная мысль: градиент в точке перпендикулярен линии уровня и смотрит туда, где функция растёт быстрее всего;
+  производная по направлению l равна |grad f|·cos φ (наибольшая при φ = 0, ноль вдоль линии уровня, наименьшая против градиента),
+  а путь наискорейшего подъёма идёт по градиенту и пересекает линии уровня под прямым углом.
+  Функция f(x, y) = 3e^(−(x−1)²/2,4 − (y−0,5)²/0,9) + 2e^(−(x+1,3)² − (y+1,1)²): вытянутый холм и холмик поменьше.
+  Линии уровня строятся честно (marching squares), путь в гору — интегрирование по градиенту (Рунге — Кутта),
+  все числа на табло считаются из той же функции.
+  Всё, что видно в кадре, считается из времени шкалы tl.time() (никаких Date.now / Math.random),
+  поэтому кадр всегда один и тот же: можно листать (?debug=1) и снимать покадрово (?clean=1).
+  Цвета и шрифты берутся из оформления сайта: ?theme=..., тема страницы-родителя (iframe) или сохранённая тема.
+-->
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg1,#141516)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:var(--f-label);
+  background:radial-gradient(120% 95% at 28% 100%,var(--bg2),var(--bg1) 70%)}
+#stage svg{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.view{position:absolute;inset:0}
+.view.off{visibility:hidden}
+/* призрачные знаки на заднем плане: медленно плывут, под текстом почти не видны */
+#ghosts{position:absolute;inset:0;pointer-events:none}
+#ghosts span{position:absolute;left:0;top:0;font-family:var(--f-disp);font-size:280px;line-height:1;color:var(--ghost);white-space:nowrap}
+/* цвета через классы: переменные темы работают и в SVG */
+.f-a{fill:var(--ca)}.f-b{fill:var(--cb)}.f-c{fill:var(--cc)}.f-pos{fill:var(--pos)}.f-neg{fill:var(--neg)}.f-ink{fill:var(--ink)}.f-mute{fill:var(--mute)}
+.s-a{stroke:var(--ca)}.s-b{stroke:var(--cb)}.s-c{stroke:var(--cc)}.s-pos{stroke:var(--pos)}.s-neg{stroke:var(--neg)}.s-ink{stroke:var(--ink)}.s-mute{stroke:var(--mute)}
+.gl{stroke:var(--grid);stroke-width:2}.ax{stroke:var(--axis);stroke-width:3}
+.vlab{font-family:var(--f-math);font-style:italic;font-weight:700;font-size:60px;paint-order:stroke;stroke:var(--bg1);stroke-width:10px;stroke-linejoin:round}
+.wlab{font-family:var(--f-label);font-size:44px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round}
+.num{font-family:var(--f-math);font-size:60px;font-weight:500;font-variant-numeric:tabular-nums}
+.sub{font-family:var(--f-math);font-size:48px;font-weight:500;fill:var(--mute);font-variant-numeric:tabular-nums}
+.bar{stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.dash{fill:none;stroke:var(--mute);stroke-width:3;stroke-dasharray:14 12}
+.lvl{fill:none;stroke:var(--mute);stroke-width:2.4;stroke-linejoin:round}
+.llab{font-family:var(--f-math);font-size:40px;font-weight:500;fill:var(--mute);paint-order:stroke;stroke:var(--bg1);stroke-width:9px;stroke-linejoin:round}
+/* большая фраза: один уровень текста, плюс подписи внутри мира */
+.say{position:absolute;font-family:var(--f-disp);font-weight:var(--disp-w);font-size:96px;line-height:1.05;letter-spacing:var(--disp-ls);
+  color:var(--ink);text-shadow:var(--tshadow);white-space:nowrap;opacity:0}
+.tl{left:120px;top:88px}.bl{left:120px;bottom:78px}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(95% 95% at 50% 50%,transparent 60%,var(--vig))}
+#fade{position:absolute;inset:0;pointer-events:none;background:var(--bg1);opacity:0}
+#dbg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;gap:12px;align-items:center;padding:10px 16px;border-radius:14px;
+  background:rgba(14,16,22,.9);color:#cfd5e3;font:13px system-ui;z-index:50}
+#dbg input{width:420px}#dbg span{font-variant-numeric:tabular-nums;min-width:6ch}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <radialGradient id="gGlow"><stop offset="0" style="stop-color:var(--glow)"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient>
+    <!-- карта мягко гаснет справа, чтобы при приближении не залезать под табло -->
+    <linearGradient id="gMask" gradientUnits="userSpaceOnUse" x1="1070" y1="0" x2="1150" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <mask id="mapMask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-400" y="-400" width="2720" height="1880">
+      <rect x="-400" y="-400" width="2720" height="1880" fill="url(#gMask)"/>
+    </mask>
+  </defs></svg>
+  <div id="ghosts"><span>∇f</span><span>grad f</span><span>∂f/∂l</span><span>f = c</span><span>cos φ</span></div>
+
+  <!-- карта линий уровня, точка P, стрелки; справа табло -->
+  <div id="vMain" class="view"><svg viewBox="0 0 1920 1080">
+    <g mask="url(#mapMask)">
+      <g id="mCam">
+        <image id="mRelief" preserveAspectRatio="none"/>
+        <circle id="mGlow" r="420" fill="url(#gGlow)"/>
+        <g id="mLevels"></g>
+        <g id="mFlash"></g>
+        <g id="mLevLab"></g>
+        <path id="mOwn" fill="none" class="s-pos" stroke-width="5" stroke-linejoin="round"/>
+        <line id="mTan" class="s-pos" stroke-width="4" stroke-dasharray="16 12" stroke-linecap="round"/>
+        <polyline id="mTrail" fill="none" class="s-c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <g id="mTicks"></g>
+        <polyline id="mSquare" fill="none" class="s-ink" stroke-width="4" stroke-linejoin="miter"/>
+        <line id="mPerp" class="dash"/>
+        <line id="mProj" class="s-a" stroke-width="16" stroke-linecap="butt"/>
+        <g id="mVecs"></g>
+        <polyline id="mArc" fill="none" class="s-ink" stroke-width="4" stroke-linecap="round"/>
+        <circle id="mPeak" r="8" class="f-ink"/>
+        <circle id="mP0" r="9" class="f-ink"/>
+        <circle id="mDot" r="11" class="f-ink"/>
+        <g id="mLabels"></g>
+      </g>
+    </g>
+    <g id="mRead"></g>
+  </svg></div>
+
+  <div id="vig"></div>
+  <div id="ui">
+    <div class="say tl" id="s1">Холм на карте: линии уровня</div>
+    <div class="say tl" id="s2">Градиент показывает в гору</div>
+    <div class="say tl" id="s3">Он перпендикулярен линии уровня</div>
+    <div class="say tl" id="s4">По градиенту рост быстрее всего</div>
+    <div class="say tl" id="s5">Вдоль линии уровня f не меняется</div>
+    <div class="say tl" id="s6">Против градиента спуск круче всего</div>
+    <div class="say tl" id="s7">Путь в гору идёт по градиенту</div>
+  </div>
+  <div id="fade"></div>
+  <div id="dbg"><button id="dPlay">Pause</button><input id="dScrub" type="range" min="0" max="1000" value="0"><span id="dClock">0.00s</span></div>
+</div>
+
+<script src="assets/vendor/gsap.min.js"></script>
+<script>
+/* ================= оформление: три палитры сайта =================
+   Роли цветов как в анимации темы (demos/gradient-field.js): стрелка grad f — cc, направление l — cb,
+   линия уровня через P — pos, остальные линии уровня — mute, производная по направлению (график cos) — ca.
+   rel — цвет заливки высот (ступени рельефа). */
+const TH = {
+  museum: {bg1:'#141516',bg2:'#272a2c',ink:'#ebe4d4',mute:'#a49d8e',ca:'#e6cf98',cb:'#8fb6d9',cc:'#e0866a',pos:'#a6cf8c',neg:'#e0866a',
+           grid:'rgba(201,164,92,.10)',axis:'rgba(201,164,92,.40)',glow:'rgba(201,164,92,.20)',ghost:'rgba(201,164,92,.05)',vig:'rgba(0,0,0,.55)',
+           tshadow:'0 4px 24px rgba(0,0,0,.6)','f-disp':"'Playfair Display Variable', Georgia, serif",'f-label':"'Literata Variable', Georgia, serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':500,'disp-ls':'0',rel:'201,164,92'},
+  depth:  {bg1:'#050608',bg2:'#0f1524',ink:'#e6ebf5',mute:'#8e97ab',ca:'#8db0ff',cb:'#5fe0e0',cc:'#ff8a6b',pos:'#b5f07a',neg:'#ff8a6b',
+           grid:'rgba(90,140,255,.10)',axis:'rgba(90,140,255,.46)',glow:'rgba(47,102,240,.30)',ghost:'rgba(90,140,255,.06)',vig:'rgba(0,0,0,.6)',
+           tshadow:'0 0 28px rgba(47,102,240,.35)','f-disp':"'Forum', Georgia, serif",'f-label':"'Golos Text Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'.01em',rel:'90,140,255'},
+  fog:    {bg1:'#08120f',bg2:'#16291f',ink:'#e3efe9',mute:'#95aba3',ca:'#8fe3c0',cb:'#9cc8ff',cc:'#f0a07a',pos:'#e8e08a',neg:'#f0a07a',
+           grid:'rgba(170,230,205,.09)',axis:'rgba(143,227,192,.38)',glow:'rgba(143,227,192,.17)',ghost:'rgba(170,230,205,.05)',vig:'rgba(0,0,0,.5)',
+           tshadow:'0 4px 24px rgba(0,0,0,.55)','f-disp':"'Literata Variable', Georgia, serif",'f-label':"'Manrope Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'0',rel:'143,227,192'}
+};
+const $ = s => document.querySelector(s), stage = $('#stage');
+let theme = '', reliefReady = false;
+function detectTheme() {
+  const p = new URLSearchParams(location.search).get('theme');
+  if (p && TH[p]) return p;
+  try { const d = parent !== window && parent.document.documentElement.dataset.theme; if (d && TH[d]) return d; } catch (e) { /* другой источник — без темы родителя */ }
+  try { const s = localStorage.getItem('vyshmat.theme'); if (s && TH[s]) return s; } catch (e) { /* хранилище недоступно */ }
+  return 'depth';
+}
+function applyTheme() {
+  const id = detectTheme(); if (id === theme) return; theme = id;
+  for (const [k, v] of Object.entries(TH[id])) stage.style.setProperty('--' + k, v);
+  document.documentElement.style.setProperty('--bg1', TH[id].bg1);
+  if (reliefReady) drawRelief();             // заливка высот нарисована на холсте — перекрасить её
+}
+applyTheme(); setInterval(applyTheme, 500);   // тема сайта поменялась — ролик перекрашивается
+
+/* ================= основа ================= */
+const W = 1920, H = 1080, DUR = 34, NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const win = (t, a, b, fi = .4, fo = .4) => Math.min(smooth(ramp(t, a, a + fi)), 1 - smooth(ramp(t, b - fo, b)));
+const lerp = (a, b, u) => a + (b - a) * u;
+function fit() { const s = Math.min(innerWidth / W, innerHeight / H); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+const pts = arr => arr.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+
+/*MATH-START  (этот кусок проверяет отдельный скрипт node: та же функция, те же числа) */
+/* f(x, y): вытянутый холм с вершиной около (1; 0,5) и холмик около (−1,3; −1,1) */
+const F = (x, y) => 3 * Math.exp(-((x - 1) ** 2) / 2.4 - ((y - .5) ** 2) / .9) + 2 * Math.exp(-((x + 1.3) ** 2) - ((y + 1.1) ** 2));
+/* grad f = (f′x, f′y), посчитан по формуле производной */
+function gradF(x, y) {
+  const e1 = 3 * Math.exp(-((x - 1) ** 2) / 2.4 - ((y - .5) ** 2) / .9), e2 = 2 * Math.exp(-((x + 1.3) ** 2) - ((y + 1.1) ** 2));
+  return [-e1 * 2 * (x - 1) / 2.4 - e2 * 2 * (x + 1.3), -e1 * 2 * (y - .5) / .9 - e2 * 2 * (y + 1.1)];
+}
+const P0 = [-.3, 1.4];                                     // точка P на склоне
+const XR = [-3, 3.6], YR = [-2.8, 2.3];                    // область карты
+const LEVELS = Array.from({ length: 11 }, (_, k) => (k + 1) * .25);   // уровни 0,25 … 2,75
+
+/* линия уровня f = c по сетке значений (marching squares): список отрезков в координатах (x, y) */
+function contour(c, h = .04, x0 = XR[0], x1 = XR[1], y0 = YR[0], y1 = YR[1]) {
+  const nx = Math.round((x1 - x0) / h), ny = Math.round((y1 - y0) / h), v = [];
+  for (let i = 0; i <= nx; i++) { v.push([]); for (let j = 0; j <= ny; j++) v[i].push(F(x0 + i * h, y0 + j * h)); }
+  const segs = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const xa = x0 + i * h, ya = y0 + j * h;
+    const q = [[xa, ya, v[i][j]], [xa + h, ya, v[i + 1][j]], [xa + h, ya + h, v[i + 1][j + 1]], [xa, ya + h, v[i][j + 1]]], cut = [];
+    for (let k = 0; k < 4; k++) {
+      const a = q[k], b = q[(k + 1) % 4];
+      if ((a[2] >= c) !== (b[2] >= c)) { const u = (c - a[2]) / (b[2] - a[2]); cut.push([a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])]); }
+    }
+    if (cut.length >= 2) segs.push([cut[0], cut[1]]);
+    if (cut.length === 4) segs.push([cut[2], cut[3]]);
+  }
+  return segs;
+}
+
+/* путь наискорейшего подъёма: dr/ds = grad f / |grad f|, метод Рунге — Кутта 4-го порядка, шаг ds */
+function climb(p, ds = .004) {
+  const u = q => { const g = gradF(q[0], q[1]), n = Math.hypot(g[0], g[1]); return [g[0] / n, g[1] / n]; };
+  const path = [p.slice()], sArr = [0];
+  for (let i = 0; i < 5000; i++) {
+    const k1 = u(p), k2 = u([p[0] + ds / 2 * k1[0], p[1] + ds / 2 * k1[1]]);
+    const k3 = u([p[0] + ds / 2 * k2[0], p[1] + ds / 2 * k2[1]]), k4 = u([p[0] + ds * k3[0], p[1] + ds * k3[1]]);
+    const q = [p[0] + ds / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), p[1] + ds / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])];
+    if (F(q[0], q[1]) <= F(p[0], p[1])) break;            // выше не поднялись: вершина
+    path.push(q); sArr.push(sArr[sArr.length - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); p = q;
+  }
+  return { path, s: sArr, L: sArr[sArr.length - 1] };
+}
+const CLIMB = climb(P0);
+const PEAK = CLIMB.path[CLIMB.path.length - 1];
+/* где путь пересекает уровни выше f(P) */
+const CROSS = LEVELS.filter(c => c > F(P0[0], P0[1]) && c < F(PEAK[0], PEAK[1])).map(c => {
+  const { path, s } = CLIMB; let i = 0;
+  while (i < path.length - 2 && F(path[i + 1][0], path[i + 1][1]) < c) i++;
+  const fa = F(path[i][0], path[i][1]), fb = F(path[i + 1][0], path[i + 1][1]), u = (c - fa) / (fb - fa);
+  return { c, s: lerp(s[i], s[i + 1], u), p: [lerp(path[i][0], path[i + 1][0], u), lerp(path[i][1], path[i + 1][1], u)] };
+});
+/* угол между grad f(P) и касательной к линии уровня в P — по ближайшему отрезку линии уровня (сетка мельче) */
+function tangentAngleAtP() {
+  const c = F(P0[0], P0[1]), segs = contour(c, .002, P0[0] - .1, P0[0] + .1, P0[1] - .1, P0[1] + .1);
+  let best = null, bd = Infinity;
+  for (const [a, b] of segs) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) continue; const d = Math.hypot((a[0] + b[0]) / 2 - P0[0], (a[1] + b[1]) / 2 - P0[1]); if (d < bd) { bd = d; best = [a, b]; } }
+  const tx = best[1][0] - best[0][0], ty = best[1][1] - best[0][1], g = gradF(P0[0], P0[1]);
+  return Math.acos(Math.abs(tx * g[0] + ty * g[1]) / Math.hypot(tx, ty) / Math.hypot(g[0], g[1])) * 180 / Math.PI;
+}
+const ANG_P = tangentAngleAtP();
+/* производная по направлению: l под углом φ к grad f; ∂f/∂l = |grad f|·cos φ */
+const dirDeriv = (g, phiDeg) => Math.hypot(g[0], g[1]) * Math.cos(phiDeg * Math.PI / 180);
+/* та же величина «по определению»: (f(P + τ·l) − f(P))/τ при малом τ — для проверки */
+function dirDerivNum(p, g, phiDeg, tau = 1e-6) {
+  const a = Math.atan2(g[1], g[0]) + phiDeg * Math.PI / 180, lx = Math.cos(a), ly = Math.sin(a);
+  return (F(p[0] + tau * lx, p[1] + tau * ly) - F(p[0], p[1])) / tau;
+}
+/*MATH-END*/
+
+/* число с двумя знаками после запятой, минус настоящий, «−0,00» не бывает */
+function fmt2(v) { const r = Math.round(v * 100) / 100; return Math.abs(r) < .005 ? '0' : (r < 0 ? '−' : '') + Math.abs(r).toFixed(2).replace('.', ','); }
+
+function arrow(parent, cls, w = 7) {
+  const g = S('g', {}, parent);
+  const ln = S('line', { class: cls, 'stroke-width': w, 'stroke-linecap': 'round' }, g);
+  const hd = S('polygon', { class: cls.replace('s-', 'f-') }, g);
+  return {
+    set(p1, p2, op = 1) {
+      const dx = p2[0] - p1[0], dy = p2[1] - p1[1], L = Math.hypot(dx, dy);
+      g.setAttribute('opacity', L < 3 ? 0 : op);
+      if (L < 3) return;
+      const ux = dx / L, uy = dy / L, hl = Math.min(34, L * .45), hw = hl * .56;
+      const bx = p2[0] - ux * hl, by = p2[1] - uy * hl;
+      ln.setAttribute('x1', p1[0]); ln.setAttribute('y1', p1[1]); ln.setAttribute('x2', bx + ux * 2); ln.setAttribute('y2', by + uy * 2);
+      hd.setAttribute('points', pts([p2, [bx - uy * hw, by + ux * hw], [bx + uy * hw, by - ux * hw]]));
+    }
+  };
+}
+function text(parent, cls, str, attrs = {}) { const e = S('text', { class: cls, ...attrs }, parent); e.textContent = str; return e; }
+/* строка с нижними индексами: части-строки и {sub:'x'} */
+function rich(parent, cls, parts, attrs = {}) {
+  const e = S('text', { class: cls, ...attrs }, parent);
+  parts.forEach(p => {
+    if (typeof p === 'string') { const t = S('tspan', {}, e); t.textContent = p; return; }
+    const sb = S('tspan', { dy: 14, 'font-size': '68%' }, e); sb.textContent = p.sub;
+    const back = S('tspan', { dy: -14 }, e); back.textContent = '​';
+  });
+  return e;
+}
+
+/* ================= карта ================= */
+const U = 160, OX = 530, OY = 598;                 // единица длины на экране и где на экране точка (0; 0)
+const X = x => OX + x * U, Y = y => OY - y * U, SP = p => [X(p[0]), Y(p[1])];
+const KG = 150;                                    // стрелка градиента: пикселей на единицу |grad f|
+const LLEN = 290;                                  // длина стрелки направления l на экране
+const segPath = segs => segs.map(([a, b]) => `M${X(a[0]).toFixed(1)} ${Y(a[1]).toFixed(1)}L${X(b[0]).toFixed(1)} ${Y(b[1]).toFixed(1)}`).join('');
+
+const levelEls = LEVELS.map(c => S('path', { class: 'lvl', d: segPath(contour(c)) }, $('#mLevels')));
+const flashEls = LEVELS.map(c => S('path', { class: 's-pos', fill: 'none', 'stroke-width': 4.5, d: levelEls[LEVELS.indexOf(c)].getAttribute('d'), opacity: 0 }, $('#mFlash')));
+const fP = F(P0[0], P0[1]), gP = gradF(P0[0], P0[1]), GP = Math.hypot(gP[0], gP[1]);
+$('#mOwn').setAttribute('d', segPath(contour(fP, .02)));
+
+/* подписи уровней: на двух лучах из вершины (вправо и вправо-вверх), точка луча с f = c ищется делением пополам */
+const LAB = [[.5, 0], [1, 35], [1.5, 0], [2, 35], [2.5, 0]].map(([c, deg]) => {
+  const a = deg * Math.PI / 180; let lo = 0, hi = 3;
+  for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (F(PEAK[0] + m * Math.cos(a), PEAK[1] + m * Math.sin(a)) > c) lo = m; else hi = m; }
+  const q = SP([PEAK[0] + lo * Math.cos(a), PEAK[1] + lo * Math.sin(a)]);
+  return text($('#mLevLab'), 'llab', fmt2(c).replace(/,00$/, '').replace(/0$/, ''), { x: q[0], y: q[1] + 14, 'text-anchor': 'middle' });
+});
+
+/* заливка высот ступенями: чем выше уровень, тем гуще цвет */
+const RX0 = X(XR[0]), RY0 = Y(YR[1]), RW = (XR[1] - XR[0]) * U, RH = (YR[1] - YR[0]) * U, RES = 1.5;
+const relief = $('#mRelief');
+relief.setAttribute('x', RX0); relief.setAttribute('y', RY0); relief.setAttribute('width', RW); relief.setAttribute('height', RH);
+function drawRelief() {
+  const cv = document.createElement('canvas'); cv.width = Math.round(RW * RES); cv.height = Math.round(RH * RES);
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(cv.width, cv.height), [r, g, b] = TH[theme].rel.split(',').map(Number);
+  for (let j = 0; j < cv.height; j++) for (let i = 0; i < cv.width; i++) {
+    const x = XR[0] + (i + .5) / RES / U, y = YR[1] - (j + .5) / RES / U, k = Math.min(11, Math.floor(F(x, y) / .25)), o = (j * cv.width + i) * 4;
+    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = k ? Math.round(255 * (.03 + .024 * k)) : 0;
+  }
+  ctx.putImageData(img, 0, 0);
+  relief.setAttribute('href', cv.toDataURL());
+}
+reliefReady = true; drawRelief();
+const PK = SP(PEAK), PS = SP(P0);
+$('#mGlow').setAttribute('cx', PK[0]); $('#mGlow').setAttribute('cy', PK[1]);
+$('#mPeak').setAttribute('cx', PK[0]); $('#mPeak').setAttribute('cy', PK[1]);
+$('#mP0').setAttribute('cx', PS[0]); $('#mP0').setAttribute('cy', PS[1]);
+
+/* направления на экране (ось y экрана вниз) */
+const gU = [gP[0] / GP, -gP[1] / GP];                 // вдоль градиента
+const tU = [-gU[1], gU[0]];                           // вдоль линии уровня
+const at = (p, v, k) => [p[0] + v[0] * k, p[1] + v[1] * k];
+const tan = $('#mTan'); { const a = at(PS, tU, -150), b = at(PS, tU, 150); tan.setAttribute('x1', a[0]); tan.setAttribute('y1', a[1]); tan.setAttribute('x2', b[0]); tan.setAttribute('y2', b[1]); }
+{ const s = 34; $('#mSquare').setAttribute('points', pts([at(PS, gU, s), at(at(PS, gU, s), tU, s), at(PS, tU, s)])); }
+
+const vL = arrow($('#mVecs'), 's-b', 6), vG = arrow($('#mVecs'), 's-c', 9), vG2 = arrow($('#mVecs'), 's-c', 7);
+const lP = text($('#mLabels'), 'vlab f-ink', 'P'), lG = text($('#mLabels'), 'vlab f-c', 'grad f'), lL = text($('#mLabels'), 'vlab f-b', 'l');
+const lPhi = text($('#mLabels'), 'vlab f-ink', 'φ', { 'text-anchor': 'middle' });
+const l90 = text($('#mLabels'), 'wlab', '90°', { 'text-anchor': 'middle' });
+const lTop = text($('#mLabels'), 'wlab', 'вершина', { x: PK[0] - 16, y: PK[1] + 54, 'text-anchor': 'end' });
+lP.setAttribute('x', PS[0] - 70); lP.setAttribute('y', PS[1] - 14);
+{ const q = at(at(PS, gU, 44), tU, 78); l90.setAttribute('x', q[0]); l90.setAttribute('y', q[1] + 16); }
+
+/* отметки прямого угла там, где путь пересекает линии уровня */
+const tickEls = CROSS.map(cr => {
+  const g = gradF(cr.p[0], cr.p[1]), n = Math.hypot(g[0], g[1]), u = [g[0] / n, -g[1] / n], v = [-u[1], u[0]], q = SP(cr.p), s = 11;
+  return S('polyline', { class: 's-ink', fill: 'none', 'stroke-width': 2.5, points: pts([at(q, u, s), at(at(q, u, s), v, s), at(q, v, s)]), opacity: 0 }, $('#mTicks'));
+});
+function climbAt(s) {                                 // точка пути на длине дуги s
+  const { path, s: sa } = CLIMB; let i = 0;
+  while (i < sa.length - 2 && sa[i + 1] < s) i++;
+  const u = sa[i + 1] > sa[i] ? clamp((s - sa[i]) / (sa[i + 1] - sa[i]), 0, 1) : 0;
+  return { p: [lerp(path[i][0], path[i + 1][0], u), lerp(path[i][1], path[i + 1][1], u)], i };
+}
+
+const MID = [(PS[0] + PK[0]) / 2, (PS[1] + PK[1]) / 2];   // середина пути в гору — на неё смотрит камера в конце
+/* камера: мировая точка (wx, wy) встаёт на экран в (sx, sy) с увеличением z; между ключами — плавно */
+const CAM = [[0, PS[0], PS[1], PS[0], PS[1], 1], [7.0, PS[0], PS[1], PS[0], PS[1], 1], [8.4, PS[0], PS[1], 560, 600, 1.45], [12.2, PS[0], PS[1], 560, 600, 1.45],
+             [13.2, PS[0], PS[1], 520, 620, 1.15], [25.6, PS[0], PS[1], 520, 620, 1.15], [26.6, MID[0], MID[1], 560, 620, 1.5]];
+function camAt(t) {
+  let i = 0; while (i < CAM.length - 1 && t > CAM[i + 1][0]) i++;
+  const a = CAM[i], b = CAM[Math.min(i + 1, CAM.length - 1)], u = b === a ? 0 : smooth(ramp(t, a[0], b[0]));
+  return [1, 2, 3, 4, 5].map(k => lerp(a[k], b[k], u));
+}
+
+/* угол l от градиента (против часовой стрелки), градусы */
+function thetaAt(t) {
+  if (t < 15.6) return 0;
+  if (t < 17.4) return 90 * smooth(ramp(t, 15.6, 17.4));
+  if (t < 20.2) return 90;
+  if (t < 22.0) return 90 + 90 * smooth(ramp(t, 20.2, 22.0));
+  if (t < 24.4) return 180;
+  return 180 + 180 * smooth(ramp(t, 24.4, 25.6));
+}
+
+/* ================= табло ================= */
+const R = $('#mRead'), BX = 1170;
+const bF = rich(R, 'num f-ink', ['f(P) = ' + fmt2(fP)], { x: BX, y: 330 });
+const bG1 = rich(R, 'sub', ['grad f = (f′', { sub: 'x' }, '; f′', { sub: 'y' }, ')'], { x: BX, y: 430 });
+const bG2 = text(R, 'num f-c', `= (${fmt2(gP[0])}; ${fmt2(gP[1])})`, { x: BX, y: 520 });
+const bGl = text(R, 'num f-c', '|grad f| = ' + fmt2(GP), { x: BX, y: 620 });
+const bAng = text(R, 'sub', 'угол с линией уровня: ' + Math.round(ANG_P) + '°', { x: BX, y: 730 });
+/* график ∂f/∂l от φ ∈ [0°; 180°] */
+const GX0 = 1300, GX1 = 1800, GY = 590, GA = 100, gxOf = phi => GX0 + (GX1 - GX0) * phi / 180;
+const bPlot = S('g', {}, R);
+S('line', { class: 'ax', x1: GX0, x2: GX1 + 20, y1: GY, y2: GY }, bPlot); S('line', { class: 'ax', x1: GX0, x2: GX0, y1: GY - GA - 20, y2: GY + GA + 20 }, bPlot);
+S('line', { class: 'gl', x1: GX0, x2: GX1, y1: GY - GA, y2: GY - GA, 'stroke-dasharray': '8 8' }, bPlot);
+S('line', { class: 'gl', x1: GX0, x2: GX1, y1: GY + GA, y2: GY + GA, 'stroke-dasharray': '8 8' }, bPlot);
+text(bPlot, 'llab', fmt2(GP), { x: GX0 - 16, y: GY - GA + 14, 'text-anchor': 'end' });
+text(bPlot, 'llab', fmt2(-GP), { x: GX0 - 16, y: GY + GA + 14, 'text-anchor': 'end' });
+[[0, '0°'], [90, '90°'], [180, '180°']].forEach(([p, s]) => text(bPlot, 'llab', s, { x: gxOf(p), y: GY + GA + 72, 'text-anchor': 'middle' }));
+let cd = ''; for (let k = 0; k <= 90; k++) { const p = k * 2; cd += (k ? 'L' : 'M') + gxOf(p).toFixed(1) + ' ' + (GY - GA * dirDeriv(gP, p) / GP).toFixed(1); }
+const bCurve = S('path', { d: cd, fill: 'none', class: 's-a', 'stroke-width': 5, pathLength: 1, 'stroke-dasharray': '1 1' }, bPlot);
+const bMark = S('circle', { r: 13, class: 'f-b' }, bPlot);
+const bPhi = text(R, 'num f-ink', '', { x: BX, y: 410 });
+const bFormula = text(R, 'sub', '∂f/∂l = |grad f|·cos φ', { x: BX, y: 840 });
+const bVal = S('text', { class: 'num', x: BX, y: 928 }, R);
+const bValL = S('tspan', { class: 'f-ink' }, bVal), bValR = S('tspan', { class: 'f-a' }, bVal);
+/* табло подъёма */
+const bC1 = text(R, 'sub', 'путь по градиенту', { x: BX, y: 400 });
+const bC2 = text(R, 'num f-ink', '', { x: BX, y: 500 });
+const bC3 = text(R, 'num f-c', '', { x: BX, y: 600 });
+const bC4 = text(R, 'sub', 'на вершине grad f = 0', { x: BX, y: 720 });
+
+function renderMain(t) {
+  const [wx, wy, sx, sy, z] = camAt(t);
+  $('#mCam').setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) scale(${z.toFixed(4)}) translate(${(-wx).toFixed(2)} ${(-wy).toFixed(2)})`);
+
+  // рельеф и линии уровня появляются снизу вверх, от подножия к вершине
+  relief.setAttribute('opacity', smooth(ramp(t, .2, 2.2)));
+  $('#mGlow').setAttribute('opacity', .8 * smooth(ramp(t, 1.4, 3.0)));
+  levelEls.forEach((el, k) => el.setAttribute('opacity', .75 * smooth(ramp(t, .35 + .2 * k, .85 + .2 * k))));
+  // подписи уровней: видны на общем плане и при подъёме; у правого края карты (под табло) прячутся
+  const labOn = Math.min(1 - smooth(ramp(t, 6.8, 7.3)) + smooth(ramp(t, 26.4, 27.0)), 1);
+  LAB.forEach((el, k) => { const xs = sx + z * (+el.getAttribute('x') - wx);
+    el.setAttribute('opacity', smooth(ramp(t, 2.4 + .15 * k, 2.9 + .15 * k)) * labOn * (1 - smooth(ramp(xs, 1040, 1070)))); });
+  $('#mPeak').setAttribute('opacity', smooth(ramp(t, 2.8, 3.2)));
+
+  // точка P, её линия уровня, градиент
+  const pOn = smooth(ramp(t, 3.8, 4.3));
+  $('#mP0').setAttribute('r', 9 * (pOn + .35 * Math.sin(Math.PI * pOn)));
+  $('#mP0').setAttribute('opacity', pOn * (1 - .45 * smooth(ramp(t, 26.6, 27.2))));
+  lP.setAttribute('opacity', smooth(ramp(t, 4.0, 4.5)));
+  $('#mOwn').setAttribute('opacity', smooth(ramp(t, 4.2, 5.0)) * (1 - .6 * smooth(ramp(t, 26.2, 27.0))));
+  const ga = smooth(ramp(t, 5.0, 6.0)), gOut = 1 - smooth(ramp(t, 26.0, 26.5));
+  vG.set(PS, at(PS, gU, GP * KG * ga), gOut);
+  const lgq = at(PS, gU, GP * KG);
+  lG.setAttribute('x', lgq[0] + 26); lG.setAttribute('y', lgq[1] + 62); lG.setAttribute('opacity', smooth(ramp(t, 5.7, 6.2)) * gOut);
+
+  // касательная к линии уровня и прямой угол
+  tan.setAttribute('opacity', .9 * win(t, 8.4, 26.0, .9, .5));
+  const sq = win(t, 9.2, 12.6, .5, .4);
+  $('#mSquare').setAttribute('opacity', sq); l90.setAttribute('opacity', sq);
+
+  // направление l и проекция градиента на него: её длина и есть ∂f/∂l
+  const th = thetaAt(t), phi = th <= 180 ? th : 360 - th;
+  const a = Math.atan2(gU[1], gU[0]) - th * Math.PI / 180, lU = [Math.cos(a), Math.sin(a)];
+  const lOn = smooth(ramp(t, 13.0, 13.8)) * (1 - smooth(ramp(t, 25.6, 26.1)));
+  vL.set(PS, at(PS, lU, LLEN * smooth(ramp(t, 13.0, 13.8))), lOn);
+  const llq = at(PS, lU, LLEN + 38);
+  lL.setAttribute('x', llq[0] - 10); lL.setAttribute('y', llq[1] + 20); lL.setAttribute('opacity', lOn);
+  const dfl = dirDeriv(gP, phi), foot = at(PS, lU, dfl * KG), tip = at(PS, gU, GP * KG);
+  const pOp = lOn * smooth(ramp(t, 13.6, 14.2)), $pr = $('#mProj'), $pp = $('#mPerp');
+  $pr.setAttribute('x1', PS[0]); $pr.setAttribute('y1', PS[1]); $pr.setAttribute('x2', foot[0]); $pr.setAttribute('y2', foot[1]);
+  $pr.setAttribute('opacity', Math.abs(dfl) * KG < 4 ? 0 : .55 * pOp);
+  $pp.setAttribute('x1', tip[0]); $pp.setAttribute('y1', tip[1]); $pp.setAttribute('x2', foot[0]); $pp.setAttribute('y2', foot[1]);
+  $pp.setAttribute('opacity', Math.hypot(tip[0] - foot[0], tip[1] - foot[1]) < 8 ? 0 : .9 * pOp);
+  // дуга угла φ от градиента к l
+  const a0 = Math.atan2(gU[1], gU[0]), sgn = th <= 180 ? -1 : 1, arc = [];
+  for (let k = 0; k <= 30; k++) { const b = a0 + sgn * phi * Math.PI / 180 * k / 30; arc.push([PS[0] + 78 * Math.cos(b), PS[1] + 78 * Math.sin(b)]); }
+  $('#mArc').setAttribute('points', pts(arc)); $('#mArc').setAttribute('opacity', phi > 6 ? .8 * lOn : 0);
+  const bm = a0 + sgn * phi * Math.PI / 360;
+  lPhi.setAttribute('x', PS[0] + 122 * Math.cos(bm)); lPhi.setAttribute('y', PS[1] + 122 * Math.sin(bm) + 20); lPhi.setAttribute('opacity', phi > 14 ? lOn : 0);
+
+  // подъём по градиенту
+  const sC = CLIMB.L * smooth(ramp(t, 26.6, 31.4)), cur = climbAt(sC), cp = SP(cur.p);
+  const climbOn = smooth(ramp(t, 26.3, 26.7));
+  const trail = CLIMB.path.slice(0, cur.i + 1).map(SP); trail.push(cp);
+  $('#mTrail').setAttribute('points', pts(trail)); $('#mTrail').setAttribute('opacity', t < 26.6 ? 0 : .9);
+  $('#mDot').setAttribute('cx', cp[0]); $('#mDot').setAttribute('cy', cp[1]); $('#mDot').setAttribute('opacity', climbOn);
+  const gc = gradF(cur.p[0], cur.p[1]), gn = Math.hypot(gc[0], gc[1]);
+  vG2.set(cp, [cp[0] + gc[0] * KG * .55, cp[1] - gc[1] * KG * .55], climbOn * (1 - smooth(ramp(t, 31.4, 31.8))));
+  CROSS.forEach((cr, k) => {
+    const li = LEVELS.indexOf(cr.c), d = sC - cr.s;
+    flashEls[li].setAttribute('opacity', t < 26.6 ? 0 : clamp(1 - Math.abs(d) / .14, 0, 1));
+    tickEls[k].setAttribute('opacity', t < 26.6 ? 0 : .85 * smooth(ramp(d, 0, .05)));
+  });
+  lTop.setAttribute('opacity', smooth(ramp(t, 31.2, 31.8)));
+
+  // табло, часть 1: значение и градиент в точке P
+  const A = 1 - smooth(ramp(t, 12.6, 13.1));
+  bF.setAttribute('opacity', smooth(ramp(t, 4.4, 5.0)) * A);
+  bG1.setAttribute('opacity', smooth(ramp(t, 5.4, 5.9)) * A);
+  bG2.setAttribute('opacity', smooth(ramp(t, 5.9, 6.4)) * A);
+  bGl.setAttribute('opacity', smooth(ramp(t, 6.4, 6.9)) * (1 - smooth(ramp(t, 25.6, 26.1))));
+  bGl.setAttribute('y', lerp(620, 330, smooth(ramp(t, 12.8, 13.6))));
+  bAng.setAttribute('opacity', win(t, 9.6, 13.0, .5, .4));
+  // табло, часть 2: угол, формула, график
+  const B = smooth(ramp(t, 13.2, 13.9)) * (1 - smooth(ramp(t, 25.6, 26.1)));
+  bPlot.setAttribute('opacity', B);
+  bCurve.setAttribute('stroke-dashoffset', 1 - smooth(ramp(t, 13.4, 14.6)));
+  bMark.setAttribute('cx', gxOf(phi)); bMark.setAttribute('cy', GY - GA * dfl / GP); bMark.setAttribute('opacity', smooth(ramp(t, 14.2, 14.6)) * B);
+  // табло сходится само с собой: угол — целые градусы, косинус от показанного угла, итог — произведение показанных множителей
+  const phiR = Math.round(phi), r2 = v => Math.round(v * 100) / 100, gR = r2(GP), cR = r2(Math.cos(phiR * Math.PI / 180)) + 0;
+  bPhi.textContent = 'φ = ' + phiR + '°'; bPhi.setAttribute('opacity', smooth(ramp(t, 13.8, 14.3)) * (1 - smooth(ramp(t, 25.6, 26.1))));
+  bFormula.setAttribute('opacity', B);
+  const cs = cR === 0 ? '0,00' : fmt2(cR);
+  bValL.textContent = `= ${fmt2(gR)}·${cR < 0 ? '(' + cs + ')' : cs} = `;
+  bValR.textContent = fmt2(r2(gR * cR));
+  bVal.setAttribute('opacity', smooth(ramp(t, 14.0, 14.5)) * (1 - smooth(ramp(t, 25.6, 26.1))));
+  // табло, часть 3: подъём
+  const C = smooth(ramp(t, 26.4, 27.0));
+  bC1.setAttribute('opacity', C);
+  bC2.textContent = 'f = ' + fmt2(F(cur.p[0], cur.p[1])); bC2.setAttribute('opacity', C);
+  bC3.textContent = '|grad f| = ' + fmt2(gn); bC3.setAttribute('opacity', C);
+  bC4.setAttribute('opacity', smooth(ramp(t, 31.4, 32.0)));
+}
+
+/* призрачные знаки: медленный дрейф (функция времени), без случайности */
+const GH = [...document.querySelectorAll('#ghosts span')];
+const GP_ = [[1180, 60, .11, 0], [60, 640, .09, 1.7], [1380, 780, .13, 3.1], [700, 260, .07, 4.4], [1300, 420, .1, 5.6]];
+function renderGhosts(t) {
+  GH.forEach((el, i) => { const [x, y, f, ph] = GP_[i];
+    el.style.transform = `translate(${(x + 46 * Math.sin(f * t + ph)).toFixed(1)}px, ${(y + 22 * Math.cos(f * .8 * t + ph)).toFixed(1)}px)`; });
+}
+
+/* ================= шкала: большие фразы ================= */
+const tl = gsap.timeline({ paused: true });
+/* вход с размытием по направлению движения; выход быстрее входа */
+function say(sel, tIn, tOut, from = 'left') {
+  const dx = from === 'left' ? -90 : from === 'right' ? 90 : 0, dy = from === 'up' ? -60 : from === 'down' ? 60 : 0;
+  tl.fromTo(sel, { opacity: 0, x: dx, y: dy, filter: 'blur(16px)' }, { opacity: 1, x: 0, y: 0, filter: 'blur(0px)', duration: .8, ease: 'power4.out', immediateRender: false }, tIn);
+  tl.to(sel, { opacity: 0, y: -40, filter: 'blur(12px)', duration: .4, ease: 'power2.in' }, tOut);
+}
+say('#s1', .5, 4.1, 'left');
+say('#s2', 4.6, 8.3, 'down');
+say('#s3', 8.8, 12.4, 'left');
+say('#s4', 13.0, 16.4, 'up');
+say('#s5', 17.2, 20.4, 'left');
+say('#s6', 21.4, 24.3, 'down');
+say('#s7', 26.0, 32.9, 'up');
+tl.to({}, { duration: .01 }, DUR);
+
+function render() {
+  const t = tl.time();
+  renderMain(t); renderGhosts(t);
+  $('#fade').style.opacity = Math.max(1 - smooth(ramp(t, 0, .5)), smooth(ramp(t, 33.4, 34))).toFixed(3);
+}
+gsap.ticker.add(render);
+
+/* ================= управление: автозапуск и повтор, без плеера =================
+   Пауза бывает по трём причинам: зритель нажал «Пауза» (кнопка под роликом на сайте или пробел),
+   ролик ушёл с экрана (зачем крутить невидимое) или в системе включено «уменьшить движение» —
+   тогда ролик сам не запускается и показывает итоговый кадр с путём на вершину. */
+const q = new URLSearchParams(location.search);
+const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const REST_FRAME = 32.2;
+let userPaused = REDUCE || q.has('clean'), onScreen = true, started = false;
+function postState() { if (parent !== window) parent.postMessage({ vyshmat: 'video-state', paused: userPaused }, '*'); }
+function sync() {
+  if (!started) return;
+  const run = !userPaused && onScreen;
+  if (run && tl.paused()) tl.play(); else if (!run && !tl.paused()) tl.pause();
+}
+let atRest = false;                          // стоим на итоговом кадре из-за «уменьшить движение»
+function toggle() { userPaused = !userPaused; if (!userPaused && atRest) { atRest = false; tl.time(0); } sync(); postState(); }
+function start() { tl.play(0); }
+tl.eventCallback('onComplete', () => { if (!userPaused && onScreen) start(); });
+window.OPENER = { W, H, DURATION: DUR, tl, ready: false, seek(t) { tl.pause(t, false); render(); }, play: start, seekFrame(t) { this.seek(t); return Promise.resolve(); } };
+addEventListener('keydown', e => {
+  if (/^[rR]$/.test(e.key)) { userPaused = false; start(); postState(); }
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+});
+addEventListener('message', e => { const d = e.data; if (e.source === parent && d && d.vyshmat === 'video' && d.cmd === 'toggle') toggle(); });
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; sync(); }).observe(stage);
+if (q.has('debug')) {
+  const dbg = $('#dbg'); dbg.style.display = 'flex'; const sc = $('#dScrub'), ck = $('#dClock'); let drag = false;
+  gsap.ticker.add(() => { if (!drag) sc.value = String(tl.time() / DUR * 1000); ck.textContent = tl.time().toFixed(2) + 's'; $('#dPlay').textContent = tl.paused() ? 'Play' : 'Pause'; });
+  sc.addEventListener('pointerdown', () => { drag = true; tl.pause(); }); addEventListener('pointerup', () => drag = false);
+  sc.addEventListener('input', () => { tl.pause(); tl.time(sc.value / 1000 * DUR); }); $('#dPlay').onclick = () => tl.paused() ? tl.play() : tl.pause();
+}
+document.fonts.ready.then(() => {
+  started = true;
+  if (REDUCE && !q.has("clean")) { window.OPENER.seek(REST_FRAME); atRest = true; } else render();
+  window.OPENER.ready = true;
+  if (!userPaused) start();
+  postState();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru" data-theme="depth">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вышмат к экзамену: высшая математика, 1 семестр</title>
+<meta name="description" content="Подготовка к экзамену по высшей математике: ответы на 58 вопросов с выводами, задачи и тренажёр билета.">
+<script>(function(){var ok=["depth","museum","fog"],t='depth';try{var q=new URLSearchParams(location.search).get('theme'),c=q||localStorage.getItem('vyshmat.theme');if(ok.indexOf(c)>=0)t=c;}catch(e){}document.documentElement.setAttribute('data-theme',t);if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');})();</script>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="page-dash">
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="topbar">
+  <a class="brand" href="index.html"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M22.5 5.2c-1.2-1.3-3.6-1.1-4.6.9-.9 1.8-1.4 6-2 10.4-.6 4.6-1.1 8.7-2.1 10.4-1 1.9-3.4 2.1-4.6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Вышмат к экзамену</span></a>
+  
+  <div class="topbar-tools">
+    <nav class="tb-nav" aria-label="Разделы сайта"><a class="tb-link" href="bilety.html">Билеты</a><a class="tb-link" href="trenazher.html">Тренажёр</a></nav>
+    <a class="know-mini" href="bilety.html" data-know-mini title="Сколько вопросов билета ты отметил как «знаю»"></a>
+    <button type="button" class="theme-btn" data-theme-open aria-expanded="false" aria-controls="theme-menu" aria-label="Оформление"><svg class="tb-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg><span class="tb-text">Оформление</span></button>
+    <div class="theme-menu" id="theme-menu" data-theme-menu hidden><p class="theme-menu-title">Оформление</p><ul><li><button type="button" data-set-theme="depth"><span class="swatch swatch-depth" aria-hidden="true"></span><span>Глубина</span></button></li><li><button type="button" data-set-theme="museum"><span class="swatch swatch-museum" aria-hidden="true"></span><span>Музей</span></button></li><li><button type="button" data-set-theme="fog"><span class="swatch swatch-fog" aria-hidden="true"></span><span>Туман</span></button></li></ul><a href="design.html">Сравнить все три</a></div>
+  </div>
+</header>
+<main id="main" class="dash">
+<div class="banner" aria-hidden="true"><img class="banner-img art-depth" src="assets/art/banner.depth.jpg" alt="" loading="lazy" decoding="async"><img class="banner-img art-museum" src="assets/art/banner.depth.jpg" alt="" loading="lazy" decoding="async"><img class="banner-img art-fog" src="assets/art/banner.depth.jpg" alt="" loading="lazy" decoding="async"></div>
+<header class="page-head">
+  <span class="page-icon" aria-hidden="true"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M22.5 5.2c-1.2-1.3-3.6-1.1-4.6.9-.9 1.8-1.4 6-2 10.4-.6 4.6-1.1 8.7-2.1 10.4-1 1.9-3.4 2.1-4.6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+  <h1>Вышмат к 14 января</h1>
+  <p class="page-quote">Сначала определение, потом вывод, потом задача. Каждый день понемногу.</p>
+</header>
+<div class="strip" aria-hidden="true"></div>
+<section class="gallery" aria-label="Разделы курса">
+<article class="gal-item">
+  <a class="cover" href="#sec-la" aria-label="Раздел 1: Линейная алгебра"><span class="cover-art"><img class="cover-img art-depth" src="assets/art/cover-la.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-museum" src="assets/art/cover-la.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-fog" src="assets/art/cover-la.depth.jpg" alt="" loading="lazy" decoding="async"></span><span class="cover-title">Матрицы</span></a>
+  <ul class="gal-links"><li><a href="t-la-matrices.html">Матрицы</a></li><li><a href="t-la-determinants.html">Определители</a></li><li><a href="t-la-cramer.html">Крамер</a></li><li><a href="t-la-inverse.html">Обратная матрица</a></li><li><a href="t-la-gauss.html">Гаусс и ранг</a></li></ul>
+</article>
+<article class="gal-item">
+  <a class="cover" href="#sec-vec" aria-label="Раздел 2: Векторная алгебра"><span class="cover-art"><img class="cover-img art-depth" src="assets/art/cover-vec.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-museum" src="assets/art/cover-vec.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-fog" src="assets/art/cover-vec.depth.jpg" alt="" loading="lazy" decoding="async"></span><span class="cover-title">Векторы</span></a>
+  <ul class="gal-links"><li><a href="t-vec-basics.html">Векторы</a></li><li><a href="t-vec-basis.html">Базис</a></li><li><a href="t-vec-dot.html">Скалярное</a></li><li><a href="t-vec-cross.html">Векторное</a></li><li><a href="t-vec-triple.html">Смешанное</a></li></ul>
+</article>
+<article class="gal-item">
+  <a class="cover" href="#sec-pl" aria-label="Раздел 3: Геометрия на плоскости"><span class="cover-art"><img class="cover-img art-depth" src="assets/art/cover-pl.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-museum" src="assets/art/cover-pl.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-fog" src="assets/art/cover-pl.depth.jpg" alt="" loading="lazy" decoding="async"></span><span class="cover-title">Плоскость</span></a>
+  <ul class="gal-links"><li><a href="t-pl-line.html">Прямая</a></li><li><a href="t-pl-ellipse.html">Эллипс</a></li><li><a href="t-pl-hyperbola.html">Гипербола</a></li><li><a href="t-pl-parabola.html">Парабола</a></li><li><a href="t-pl-polar.html">Полярные</a></li></ul>
+</article>
+<article class="gal-item">
+  <a class="cover" href="#sec-sp" aria-label="Раздел 4: Геометрия в пространстве"><span class="cover-art"><img class="cover-img art-depth" src="assets/art/cover-sp.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-museum" src="assets/art/cover-sp.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-fog" src="assets/art/cover-sp.depth.jpg" alt="" loading="lazy" decoding="async"></span><span class="cover-title">Пространство</span></a>
+  <ul class="gal-links"><li><a href="t-sp-plane.html">Плоскость</a></li><li><a href="t-sp-line.html">Прямая в пространстве</a></li></ul>
+</article>
+<article class="gal-item">
+  <a class="cover" href="#sec-lim" aria-label="Раздел 5: Функции и пределы"><span class="cover-art"><img class="cover-img art-depth" src="assets/art/cover-lim.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-museum" src="assets/art/cover-lim.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-fog" src="assets/art/cover-lim.depth.jpg" alt="" loading="lazy" decoding="async"></span><span class="cover-title">Пределы</span></a>
+  <ul class="gal-links"><li><a href="t-lim-function.html">Функция</a></li><li><a href="t-lim-sequence.html">Последовательности</a></li><li><a href="t-lim-function-limit.html">Предел функции</a></li><li><a href="t-lim-remarkable.html">Замечательные</a></li><li><a href="t-lim-equivalent.html">Эквивалентности</a></li><li><a href="t-lim-continuity.html">Непрерывность</a></li><li><a href="t-lim-asymptotes.html">Асимптоты</a></li></ul>
+</article>
+<article class="gal-item">
+  <a class="cover" href="#sec-der" aria-label="Раздел 6: Производная"><span class="cover-art"><img class="cover-img art-depth" src="assets/art/cover-der.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-museum" src="assets/art/cover-der.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-fog" src="assets/art/cover-der.depth.jpg" alt="" loading="lazy" decoding="async"></span><span class="cover-title">Производная</span></a>
+  <ul class="gal-links"><li><a href="t-der-definition.html">Производная</a></li><li><a href="t-der-tangent.html">Касательная</a></li><li><a href="t-der-mean-value.html">Ролль, Лагранж</a></li><li><a href="t-der-lhopital.html">Лопиталь</a></li><li><a href="t-der-taylor.html">Тейлор</a></li><li><a href="t-der-extremum.html">Экстремум</a></li><li><a href="t-der-convexity.html">Выпуклость</a></li></ul>
+</article>
+<article class="gal-item">
+  <a class="cover" href="#sec-fnp" aria-label="Раздел 7: Функции двух переменных"><span class="cover-art"><img class="cover-img art-depth" src="assets/art/cover-fnp.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-museum" src="assets/art/cover-fnp.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-fog" src="assets/art/cover-fnp.depth.jpg" alt="" loading="lazy" decoding="async"></span><span class="cover-title">Две переменные</span></a>
+  <ul class="gal-links"><li><a href="t-fnp-partial.html">Частные производные</a></li><li><a href="t-fnp-differential.html">Дифференциал ФДП</a></li><li><a href="t-fnp-gradient.html">Градиент</a></li><li><a href="t-fnp-taylor.html">Тейлор ФДП</a></li><li><a href="t-fnp-extremum.html">Экстремум ФДП</a></li></ul>
+</article>
+<article class="gal-item">
+  <a class="cover" href="bilety.html" aria-label="Все 58 вопросов билета"><span class="cover-art"><img class="cover-img art-depth" src="assets/art/cover-bilety.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-museum" src="assets/art/cover-bilety.depth.jpg" alt="" loading="lazy" decoding="async"><img class="cover-img art-fog" src="assets/art/cover-bilety.depth.jpg" alt="" loading="lazy" decoding="async"></span><span class="cover-title">Билеты</span></a>
+  <ul class="gal-links"><li><a href="bilety.html">Все 58 вопросов</a></li><li><a href="trenazher.html">Тренажёр билета</a></li></ul>
+</article>
+</section>
+<div class="strip" aria-hidden="true"></div>
+<section class="widgets">
+  <div class="w w-clock">
+    <div class="clock" data-clock aria-hidden="true"></div>
+    <p class="countdown" data-countdown></p>
+    <a class="btn-primary" href="trenazher.html">Вытянуть билет</a>
+  </div>
+  <div class="w w-cal">
+    <div class="cal-head"><h2 data-cal-title>План по дням</h2><div class="cal-nav"><button type="button" class="btn btn-quiet" data-cal-prev aria-label="Предыдущий месяц">‹</button><button type="button" class="btn btn-quiet" data-cal-today>Сегодня</button><button type="button" class="btn btn-quiet" data-cal-next aria-label="Следующий месяц">›</button></div></div>
+    <div class="cal" data-cal></div>
+  </div>
+  <div class="w w-today">
+    <h2>Сегодня</h2>
+    <div data-today></div>
+    <h2 class="w-sub">Повторить</h2>
+    <div data-repeat></div>
+  </div>
+</section>
+<section class="tracker" aria-labelledby="tracker-h">
+  <h2 id="tracker-h">Трекер вопросов</h2>
+  <p class="tracker-note">Каждая клетка — вопрос билета. Отмечай «знаю», когда можешь рассказать определение и вывод без подсказки.</p>
+  <div data-tracker></div>
+</section>
+<section class="course" id="course"><h2>Все темы</h2>
+<section class="sec" id="sec-la" data-section="la">
+  <header class="sec-head"><span class="sec-n">1</span><h3>Линейная алгебра</h3><span class="sec-count" data-count-for="la"></span></header>
+  <ol class="sec-topics"><li class="tm ready" data-topic-item="la-matrices"><a href="t-la-matrices.html"><span class="tm-n">1</span><span class="tm-title">Матрицы и действия над ними<span class="tm-qs">вопрос 1</span></span><span class="tm-state" data-state-for="la-matrices"></span></a></li><li class="tm ready" data-topic-item="la-determinants"><a href="t-la-determinants.html"><span class="tm-n">2</span><span class="tm-title">Определители и их свойства<span class="tm-qs">вопросы 2, 3</span></span><span class="tm-state" data-state-for="la-determinants"></span></a></li><li class="tm ready" data-topic-item="la-cramer"><a href="t-la-cramer.html"><span class="tm-n">3</span><span class="tm-title">Формулы Крамера<span class="tm-qs">вопрос 4</span></span><span class="tm-state" data-state-for="la-cramer"></span></a></li><li class="tm ready" data-topic-item="la-inverse"><a href="t-la-inverse.html"><span class="tm-n">4</span><span class="tm-title">Обратная матрица и матричный метод<span class="tm-qs">вопрос 5</span></span><span class="tm-state" data-state-for="la-inverse"></span></a></li><li class="tm ready" data-topic-item="la-gauss"><a href="t-la-gauss.html"><span class="tm-n">5</span><span class="tm-title">Метод Гаусса и ранг матрицы<span class="tm-qs">вопрос 6</span></span><span class="tm-state" data-state-for="la-gauss"></span></a></li></ol>
+</section>
+<section class="sec" id="sec-vec" data-section="vec">
+  <header class="sec-head"><span class="sec-n">2</span><h3>Векторная алгебра</h3><span class="sec-count" data-count-for="vec"></span></header>
+  <ol class="sec-topics"><li class="tm ready" data-topic-item="vec-basics"><a href="t-vec-basics.html"><span class="tm-n">1</span><span class="tm-title">Векторы и линейные операции<span class="tm-qs">вопрос 7</span></span><span class="tm-state" data-state-for="vec-basics"></span></a></li><li class="tm ready" data-topic-item="vec-basis"><a href="t-vec-basis.html"><span class="tm-n">2</span><span class="tm-title">Линейная зависимость и базис<span class="tm-qs">вопрос 8</span></span><span class="tm-state" data-state-for="vec-basis"></span></a></li><li class="tm ready" data-topic-item="vec-dot"><a href="t-vec-dot.html"><span class="tm-n">3</span><span class="tm-title">Скалярное произведение<span class="tm-qs">вопрос 9</span></span><span class="tm-state" data-state-for="vec-dot"></span></a></li><li class="tm ready" data-topic-item="vec-cross"><a href="t-vec-cross.html"><span class="tm-n">4</span><span class="tm-title">Векторное произведение<span class="tm-qs">вопрос 10</span></span><span class="tm-state" data-state-for="vec-cross"></span></a></li><li class="tm ready" data-topic-item="vec-triple"><a href="t-vec-triple.html"><span class="tm-n">5</span><span class="tm-title">Смешанное произведение<span class="tm-qs">вопрос 11</span></span><span class="tm-state" data-state-for="vec-triple"></span></a></li></ol>
+</section>
+<section class="sec" id="sec-pl" data-section="pl">
+  <header class="sec-head"><span class="sec-n">3</span><h3>Геометрия на плоскости</h3><span class="sec-count" data-count-for="pl"></span></header>
+  <ol class="sec-topics"><li class="tm ready" data-topic-item="pl-line"><a href="t-pl-line.html"><span class="tm-n">1</span><span class="tm-title">Прямая на плоскости<span class="tm-qs">вопросы 12, 13, 14</span></span><span class="tm-state" data-state-for="pl-line"></span></a></li><li class="tm ready" data-topic-item="pl-ellipse"><a href="t-pl-ellipse.html"><span class="tm-n">2</span><span class="tm-title">Эллипс<span class="tm-qs">вопрос 15</span></span><span class="tm-state" data-state-for="pl-ellipse"></span></a></li><li class="tm ready" data-topic-item="pl-hyperbola"><a href="t-pl-hyperbola.html"><span class="tm-n">3</span><span class="tm-title">Гипербола<span class="tm-qs">вопрос 16</span></span><span class="tm-state" data-state-for="pl-hyperbola"></span></a></li><li class="tm ready" data-topic-item="pl-parabola"><a href="t-pl-parabola.html"><span class="tm-n">4</span><span class="tm-title">Парабола<span class="tm-qs">вопрос 17</span></span><span class="tm-state" data-state-for="pl-parabola"></span></a></li><li class="tm ready" data-topic-item="pl-polar"><a href="t-pl-polar.html"><span class="tm-n">5</span><span class="tm-title">Полярные координаты<span class="tm-qs">вопрос 18</span></span><span class="tm-state" data-state-for="pl-polar"></span></a></li></ol>
+</section>
+<section class="sec" id="sec-sp" data-section="sp">
+  <header class="sec-head"><span class="sec-n">4</span><h3>Геометрия в пространстве</h3><span class="sec-count" data-count-for="sp"></span></header>
+  <ol class="sec-topics"><li class="tm ready" data-topic-item="sp-plane"><a href="t-sp-plane.html"><span class="tm-n">1</span><span class="tm-title">Плоскость в пространстве<span class="tm-qs">вопросы 19, 20</span></span><span class="tm-state" data-state-for="sp-plane"></span></a></li><li class="tm ready" data-topic-item="sp-line"><a href="t-sp-line.html"><span class="tm-n">2</span><span class="tm-title">Прямая в пространстве, прямая и плоскость<span class="tm-qs">вопросы 21, 22, 23</span></span><span class="tm-state" data-state-for="sp-line"></span></a></li></ol>
+</section>
+<section class="sec" id="sec-lim" data-section="lim">
+  <header class="sec-head"><span class="sec-n">5</span><h3>Функции и пределы</h3><span class="sec-count" data-count-for="lim"></span></header>
+  <ol class="sec-topics"><li class="tm ready" data-topic-item="lim-function"><a href="t-lim-function.html"><span class="tm-n">1</span><span class="tm-title">Функция и её характеристики<span class="tm-qs">вопрос 24</span></span><span class="tm-state" data-state-for="lim-function"></span></a></li><li class="tm ready" data-topic-item="lim-sequence"><a href="t-lim-sequence.html"><span class="tm-n">2</span><span class="tm-title">Предел последовательности<span class="tm-qs">вопросы 25, 26, 27</span></span><span class="tm-state" data-state-for="lim-sequence"></span></a></li><li class="tm ready" data-topic-item="lim-function-limit"><a href="t-lim-function-limit.html"><span class="tm-n">3</span><span class="tm-title">Предел функции<span class="tm-qs">вопрос 28</span></span><span class="tm-state" data-state-for="lim-function-limit"></span></a></li><li class="tm ready" data-topic-item="lim-remarkable"><a href="t-lim-remarkable.html"><span class="tm-n">4</span><span class="tm-title">Замечательные пределы<span class="tm-qs">вопросы 29, 30</span></span><span class="tm-state" data-state-for="lim-remarkable"></span></a></li><li class="tm ready" data-topic-item="lim-equivalent"><a href="t-lim-equivalent.html"><span class="tm-n">5</span><span class="tm-title">Эквивалентные бесконечно малые<span class="tm-qs">вопрос 31</span></span><span class="tm-state" data-state-for="lim-equivalent"></span></a></li><li class="tm ready" data-topic-item="lim-continuity"><a href="t-lim-continuity.html"><span class="tm-n">6</span><span class="tm-title">Непрерывность и точки разрыва<span class="tm-qs">вопросы 32, 33</span></span><span class="tm-state" data-state-for="lim-continuity"></span></a></li><li class="tm ready" data-topic-item="lim-asymptotes"><a href="t-lim-asymptotes.html"><span class="tm-n">7</span><span class="tm-title">Асимптоты<span class="tm-qs">вопрос 34</span></span><span class="tm-state" data-state-for="lim-asymptotes"></span></a></li></ol>
+</section>
+<section class="sec" id="sec-der" data-section="der">
+  <header class="sec-head"><span class="sec-n">6</span><h3>Производная</h3><span class="sec-count" data-count-for="der"></span></header>
+  <ol class="sec-topics"><li class="tm ready" data-topic-item="der-definition"><a href="t-der-definition.html"><span class="tm-n">1</span><span class="tm-title">Производная и правила дифференцирования<span class="tm-qs">вопросы 35, 36, 37</span></span><span class="tm-state" data-state-for="der-definition"></span></a></li><li class="tm ready" data-topic-item="der-tangent"><a href="t-der-tangent.html"><span class="tm-n">2</span><span class="tm-title">Касательная, нормаль и дифференциал<span class="tm-qs">вопросы 38, 39</span></span><span class="tm-state" data-state-for="der-tangent"></span></a></li><li class="tm ready" data-topic-item="der-mean-value"><a href="t-der-mean-value.html"><span class="tm-n">3</span><span class="tm-title">Теоремы Ролля, Лагранжа и Коши<span class="tm-qs">вопросы 40, 41, 42</span></span><span class="tm-state" data-state-for="der-mean-value"></span></a></li><li class="tm ready" data-topic-item="der-lhopital"><a href="t-der-lhopital.html"><span class="tm-n">4</span><span class="tm-title">Правило Лопиталя<span class="tm-qs">вопрос 43</span></span><span class="tm-state" data-state-for="der-lhopital"></span></a></li><li class="tm ready" data-topic-item="der-taylor"><a href="t-der-taylor.html"><span class="tm-n">5</span><span class="tm-title">Высшие производные и формула Тейлора<span class="tm-qs">вопрос 44</span></span><span class="tm-state" data-state-for="der-taylor"></span></a></li><li class="tm ready" data-topic-item="der-extremum"><a href="t-der-extremum.html"><span class="tm-n">6</span><span class="tm-title">Монотонность и экстремум<span class="tm-qs">вопросы 45, 46</span></span><span class="tm-state" data-state-for="der-extremum"></span></a></li><li class="tm ready" data-topic-item="der-convexity"><a href="t-der-convexity.html"><span class="tm-n">7</span><span class="tm-title">Выпуклость и точки перегиба<span class="tm-qs">вопросы 47, 48</span></span><span class="tm-state" data-state-for="der-convexity"></span></a></li></ol>
+</section>
+<section class="sec" id="sec-fnp" data-section="fnp">
+  <header class="sec-head"><span class="sec-n">7</span><h3>Функции двух переменных</h3><span class="sec-count" data-count-for="fnp"></span></header>
+  <ol class="sec-topics"><li class="tm ready" data-topic-item="fnp-partial"><a href="t-fnp-partial.html"><span class="tm-n">1</span><span class="tm-title">Область, предел и частные производные<span class="tm-qs">вопросы 49, 50</span></span><span class="tm-state" data-state-for="fnp-partial"></span></a></li><li class="tm ready" data-topic-item="fnp-differential"><a href="t-fnp-differential.html"><span class="tm-n">2</span><span class="tm-title">Полный дифференциал, сложная и неявная функции<span class="tm-qs">вопросы 51, 52</span></span><span class="tm-state" data-state-for="fnp-differential"></span></a></li><li class="tm ready" data-topic-item="fnp-gradient"><a href="t-fnp-gradient.html"><span class="tm-n">3</span><span class="tm-title">Касательная плоскость и градиент<span class="tm-qs">вопросы 53, 54</span></span><span class="tm-state" data-state-for="fnp-gradient"></span></a></li><li class="tm ready" data-topic-item="fnp-taylor"><a href="t-fnp-taylor.html"><span class="tm-n">4</span><span class="tm-title">Высшие производные и формула Тейлора<span class="tm-qs">вопросы 55, 56</span></span><span class="tm-state" data-state-for="fnp-taylor"></span></a></li><li class="tm ready" data-topic-item="fnp-extremum"><a href="t-fnp-extremum.html"><span class="tm-n">5</span><span class="tm-title">Экстремумы функции двух переменных<span class="tm-qs">вопросы 57, 58</span></span><span class="tm-state" data-state-for="fnp-extremum"></span></a></li></ol>
+</section>
+</section>
+</main>
+<footer class="foot">
+  <p>Теория, выводы и задачи написаны для этого сайта по лекциям и конспектам курса высшей математики (1 семестр). Отметки и решения хранятся только в твоём браузере.</p>
+  <p><button type="button" class="linkish" data-progress-code>Перенести прогресс на другое устройство</button></p>
+</footer>
+<dialog class="code-dialog" data-code-dialog>
+  <form method="dialog">
+    <h2>Код прогресса</h2>
+    <p>Скопируй код здесь и вставь его на другом устройстве. Прогресс там дополнится, а не заменится.</p>
+    <label>Твой код<textarea readonly rows="4" data-code-out></textarea></label>
+    <button type="button" data-code-copy>Скопировать</button>
+    <label>Код с другого устройства<textarea rows="4" data-code-in placeholder="VM1-…"></textarea></label>
+    <p class="code-msg" data-code-msg role="status"></p>
+    <div class="dialog-actions"><button type="button" data-code-import>Добавить прогресс</button><button value="close">Закрыть</button></div>
+  </form>
+</dialog>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/app.js"></script>
+<script>App.initDashboard();</script>
+</body>
+</html>

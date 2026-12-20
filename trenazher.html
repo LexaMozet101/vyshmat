@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru" data-theme="depth">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тренажёр билета — Вышмат к экзамену</title>
+<meta name="description" content="Подготовка к экзамену по высшей математике: ответы на 58 вопросов с выводами, задачи и тренажёр билета.">
+<script>(function(){var ok=["depth","museum","fog"],t='depth';try{var q=new URLSearchParams(location.search).get('theme'),c=q||localStorage.getItem('vyshmat.theme');if(ok.indexOf(c)>=0)t=c;}catch(e){}document.documentElement.setAttribute('data-theme',t);if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');})();</script>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="page-trainer">
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="topbar">
+  <a class="brand" href="index.html"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M22.5 5.2c-1.2-1.3-3.6-1.1-4.6.9-.9 1.8-1.4 6-2 10.4-.6 4.6-1.1 8.7-2.1 10.4-1 1.9-3.4 2.1-4.6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Вышмат к экзамену</span></a>
+  
+  <div class="topbar-tools">
+    <nav class="tb-nav" aria-label="Разделы сайта"><a class="tb-link" href="bilety.html">Билеты</a><a class="tb-link" href="trenazher.html" aria-current="page">Тренажёр</a></nav>
+    <a class="know-mini" href="bilety.html" data-know-mini title="Сколько вопросов билета ты отметил как «знаю»"></a>
+    <button type="button" class="theme-btn" data-theme-open aria-expanded="false" aria-controls="theme-menu" aria-label="Оформление"><svg class="tb-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg><span class="tb-text">Оформление</span></button>
+    <div class="theme-menu" id="theme-menu" data-theme-menu hidden><p class="theme-menu-title">Оформление</p><ul><li><button type="button" data-set-theme="depth"><span class="swatch swatch-depth" aria-hidden="true"></span><span>Глубина</span></button></li><li><button type="button" data-set-theme="museum"><span class="swatch swatch-museum" aria-hidden="true"></span><span>Музей</span></button></li><li><button type="button" data-set-theme="fog"><span class="swatch swatch-fog" aria-hidden="true"></span><span>Туман</span></button></li></ul><a href="design.html">Сравнить все три</a></div>
+  </div>
+</header>
+<main id="main" class="trainer">
+<header class="page-head plain">
+  <h1>Тренажёр билета</h1>
+  <p class="page-quote">Как на экзамене: два теоретических вопроса и три задачи. Отвечай на листке, потом открывай план ответа и решения и честно оценивай себя.</p>
+</header>
+<div class="tr-start" data-tr-start>
+  <label class="tr-opt"><input type="checkbox" data-tr-weak checked> Чаще давать вопросы с отметкой «не знаю» и «повторить»</label>
+  <button type="button" class="btn-primary" data-tr-draw>Вытянуть билет</button>
+  <p class="tr-msg" data-tr-msg role="status"></p>
+</div>
+<div class="ticket" data-ticket hidden></div>
+</main>
+<footer class="foot">
+  <p>Теория, выводы и задачи написаны для этого сайта по лекциям и конспектам курса высшей математики (1 семестр). Отметки и решения хранятся только в твоём браузере.</p>
+  <p><button type="button" class="linkish" data-progress-code>Перенести прогресс на другое устройство</button></p>
+</footer>
+<dialog class="code-dialog" data-code-dialog>
+  <form method="dialog">
+    <h2>Код прогресса</h2>
+    <p>Скопируй код здесь и вставь его на другом устройстве. Прогресс там дополнится, а не заменится.</p>
+    <label>Твой код<textarea readonly rows="4" data-code-out></textarea></label>
+    <button type="button" data-code-copy>Скопировать</button>
+    <label>Код с другого устройства<textarea rows="4" data-code-in placeholder="VM1-…"></textarea></label>
+    <p class="code-msg" data-code-msg role="status"></p>
+    <div class="dialog-actions"><button type="button" data-code-import>Добавить прогресс</button><button value="close">Закрыть</button></div>
+  </form>
+</dialog>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/exam.js"></script>
+<script>App.initTrainer();</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru" data-theme="depth">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Выбор оформления — Вышмат к экзамену</title>
+<meta name="description" content="Подготовка к экзамену по высшей математике: ответы на 58 вопросов с выводами, задачи и тренажёр билета.">
+<script>(function(){var ok=["depth","museum","fog"],t='depth';try{var q=new URLSearchParams(location.search).get('theme'),c=q||localStorage.getItem('vyshmat.theme');if(ok.indexOf(c)>=0)t=c;}catch(e){}document.documentElement.setAttribute('data-theme',t);if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');})();</script>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="page-design">
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="topbar">
+  <a class="brand" href="index.html"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M22.5 5.2c-1.2-1.3-3.6-1.1-4.6.9-.9 1.8-1.4 6-2 10.4-.6 4.6-1.1 8.7-2.1 10.4-1 1.9-3.4 2.1-4.6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Вышмат к экзамену</span></a>
+  
+  <div class="topbar-tools">
+    <nav class="tb-nav" aria-label="Разделы сайта"><a class="tb-link" href="bilety.html">Билеты</a><a class="tb-link" href="trenazher.html">Тренажёр</a></nav>
+    <a class="know-mini" href="bilety.html" data-know-mini title="Сколько вопросов билета ты отметил как «знаю»"></a>
+    <button type="button" class="theme-btn" data-theme-open aria-expanded="false" aria-controls="theme-menu" aria-label="Оформление"><svg class="tb-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg><span class="tb-text">Оформление</span></button>
+    <div class="theme-menu" id="theme-menu" data-theme-menu hidden><p class="theme-menu-title">Оформление</p><ul><li><button type="button" data-set-theme="depth"><span class="swatch swatch-depth" aria-hidden="true"></span><span>Глубина</span></button></li><li><button type="button" data-set-theme="museum"><span class="swatch swatch-museum" aria-hidden="true"></span><span>Музей</span></button></li><li><button type="button" data-set-theme="fog"><span class="swatch swatch-fog" aria-hidden="true"></span><span>Туман</span></button></li></ul><a href="design.html">Сравнить все три</a></div>
+  </div>
+</header>
+<main id="main" class="design">
+<header class="dz-head">
+  <h1>Выбор оформления</h1>
+  <p>Один и тот же сайт в трёх вариантах. Переключай, что показать, листай внутри окошек и выбирай. Поменять можно в любой момент кнопкой «Оформление» вверху.</p>
+  <div class="dz-switch" role="group" aria-label="Что показать">
+    <button type="button" data-dz-show="index.html" aria-pressed="true">Главная</button>
+    <button type="button" data-dz-show="t-la-matrices.html" aria-pressed="false">Тема</button>
+    <button type="button" data-dz-show="t-la-matrices.html#problems" aria-pressed="false">Задачи</button>
+    <button type="button" data-dz-show="trenazher.html" aria-pressed="false">Тренажёр</button>
+  </div>
+</header>
+<div class="dz-grid">
+<article class="dz-card" data-dz="depth">
+  <header><span class="dz-letter">А</span><h2>Глубина</h2><p>Почти чёрный фон, электрический синий, медузы и свечение</p></header>
+  <div class="dz-frame"><iframe data-dz-frame src="index.html?theme=depth&embed=1" title="Оформление «Глубина»" loading="lazy" tabindex="-1"></iframe></div>
+  <button type="button" class="dz-pick" data-set-theme="depth" data-go="index.html">Выбрать «Глубина»</button>
+</article>
+<article class="dz-card" data-dz="museum">
+  <header><span class="dz-letter">Б</span><h2>Музей</h2><p>Графит и золото, гравюры в рамах, шрифты с засечками</p></header>
+  <div class="dz-frame"><iframe data-dz-frame src="index.html?theme=museum&embed=1" title="Оформление «Музей»" loading="lazy" tabindex="-1"></iframe></div>
+  <button type="button" class="dz-pick" data-set-theme="museum" data-go="index.html">Выбрать «Музей»</button>
+</article>
+<article class="dz-card" data-dz="fog">
+  <header><span class="dz-letter">В</span><h2>Туман</h2><p>Тёмно-зелёное стекло, горы в тумане, мятные акценты</p></header>
+  <div class="dz-frame"><iframe data-dz-frame src="index.html?theme=fog&embed=1" title="Оформление «Туман»" loading="lazy" tabindex="-1"></iframe></div>
+  <button type="button" class="dz-pick" data-set-theme="fog" data-go="index.html">Выбрать «Туман»</button>
+</article>
+</div>
+</main>
+<footer class="foot">
+  <p>Теория, выводы и задачи написаны для этого сайта по лекциям и конспектам курса высшей математики (1 семестр). Отметки и решения хранятся только в твоём браузере.</p>
+  <p><button type="button" class="linkish" data-progress-code>Перенести прогресс на другое устройство</button></p>
+</footer>
+<dialog class="code-dialog" data-code-dialog>
+  <form method="dialog">
+    <h2>Код прогресса</h2>
+    <p>Скопируй код здесь и вставь его на другом устройстве. Прогресс там дополнится, а не заменится.</p>
+    <label>Твой код<textarea readonly rows="4" data-code-out></textarea></label>
+    <button type="button" data-code-copy>Скопировать</button>
+    <label>Код с другого устройства<textarea rows="4" data-code-in placeholder="VM1-…"></textarea></label>
+    <p class="code-msg" data-code-msg role="status"></p>
+    <div class="dialog-actions"><button type="button" data-code-import>Добавить прогресс</button><button value="close">Закрыть</button></div>
+  </form>
+</dialog>
+<script src="assets/vendor/katex/katex.min.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/app.js"></script>
+<script>App.initDesign();</script>
+</body>
+</html>

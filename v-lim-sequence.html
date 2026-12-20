@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ru">
+<!-- Made with the Bang Motion skill by Bang Tutorial (https://youtube.com/bangtutorial) - MIT -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ролик: предел последовательности — коридор и номер</title>
+<!--
+  Ролик к теме «Предел последовательности» (вопросы 25–27). 34 с, 16:9, без звука.
+  Главная мысль: lim xₙ = α, если для любого коридора (α − ε; α + ε) найдётся номер n_ε,
+  начиная с которого все точки внутри. Чем у́же коридор, тем дальше номер, но он всегда находится.
+  Последовательность xₙ = 1 + (−1)ⁿ/n, предел α = 1. Номер n_ε на табло считается кодом по определению
+  (функция nEps: последний номер вне коридора плюс один), коридор сужается ε = 0,5 → 0,2 → 0,1 → 0,05.
+  Всё, что видно в кадре, считается из времени шкалы tl.time() (никаких Date.now / Math.random),
+  поэтому кадр всегда один и тот же: можно листать (?debug=1) и снимать покадрово (?clean=1).
+  Цвета и шрифты берутся из оформления сайта: ?theme=..., тема страницы-родителя (iframe) или сохранённая тема.
+-->
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg1,#141516)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:var(--f-label);
+  background:radial-gradient(120% 95% at 28% 100%,var(--bg2),var(--bg1) 70%)}
+#stage svg{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.view{position:absolute;inset:0}
+.view.off{visibility:hidden}
+/* призрачные знаки на заднем плане: медленно плывут, под текстом почти не видны */
+#ghosts{position:absolute;inset:0;pointer-events:none}
+#ghosts span{position:absolute;left:0;top:0;font-family:var(--f-disp);font-size:280px;line-height:1;color:var(--ghost);white-space:nowrap}
+/* цвета через классы: переменные темы работают и в SVG */
+.f-a{fill:var(--ca)}.f-b{fill:var(--cb)}.f-c{fill:var(--cc)}.f-d{fill:var(--cd)}.f-pos{fill:var(--pos)}.f-neg{fill:var(--neg)}.f-ink{fill:var(--ink)}.f-mute{fill:var(--mute)}
+.s-a{stroke:var(--ca)}.s-b{stroke:var(--cb)}.s-c{stroke:var(--cc)}.s-d{stroke:var(--cd)}.s-pos{stroke:var(--pos)}.s-neg{stroke:var(--neg)}.s-ink{stroke:var(--ink)}.s-mute{stroke:var(--mute)}
+.gl{stroke:var(--grid);stroke-width:2}.ax{stroke:var(--axis);stroke-width:3}
+.vlab{font-family:var(--f-math);font-style:italic;font-weight:700;font-size:60px;paint-order:stroke;stroke:var(--bg1);stroke-width:10px;stroke-linejoin:round}
+.wlab{font-family:var(--f-label);font-size:44px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round}
+.num{font-family:var(--f-math);font-size:60px;font-weight:500;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round}
+.sub{font-family:var(--f-math);font-size:48px;font-weight:500;fill:var(--mute);font-variant-numeric:tabular-nums}
+.mth{white-space:pre;font-family:var(--f-math);font-size:64px;font-weight:500;fill:var(--ink);paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round}
+.it{font-style:italic}.up{font-style:normal}
+.dash{fill:none;stroke:var(--mute);stroke-width:3;stroke-dasharray:14 12}
+/* большая фраза: один уровень текста, плюс подписи внутри мира */
+.say{position:absolute;font-family:var(--f-disp);font-weight:var(--disp-w);font-size:96px;line-height:1.05;letter-spacing:var(--disp-ls);
+  color:var(--ink);text-shadow:var(--tshadow);white-space:nowrap;opacity:0}
+.say sub{font-size:.55em;vertical-align:-.25em;line-height:0}
+.tl{left:120px;top:60px}.bl{left:120px;bottom:52px}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(95% 95% at 50% 50%,transparent 60%,var(--vig))}
+#fade{position:absolute;inset:0;pointer-events:none;background:var(--bg1);opacity:0}
+#dbg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;gap:12px;align-items:center;padding:10px 16px;border-radius:14px;
+  background:rgba(14,16,22,.9);color:#cfd5e3;font:13px system-ui;z-index:50}
+#dbg input{width:420px}#dbg span{font-variant-numeric:tabular-nums;min-width:6ch}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <radialGradient id="gGlow"><stop offset="0" style="stop-color:var(--glow)"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient>
+  </defs></svg>
+  <div id="ghosts"><span>lim</span><span>ε</span><span>n→∞</span><span>xₙ</span><span>α</span></div>
+
+  <!-- ОДИН ВИД: плоскость «номер — значение», точки, коридор и номер n_ε -->
+  <div id="vMain" class="view"><svg viewBox="0 0 1920 1080">
+    <circle id="mGlow" r="520" fill="url(#gGlow)"/>
+    <g id="mGrid"></g>
+    <rect id="band" class="f-b"/>
+    <rect id="lit" class="f-b"/>
+    <line id="lineA" class="s-b" stroke-width="4"/>
+    <line id="lineUp" class="dash s-b"/>
+    <line id="lineDn" class="dash s-b"/>
+    <g id="mAxes"></g>
+    <line id="vline" class="s-c" stroke-width="4" stroke-dasharray="10 9"/>
+    <g id="halos"></g>
+    <g id="dots"></g>
+    <circle id="ring" r="22" fill="none" class="s-c" stroke-width="4"/>
+    <g id="mLabels"></g>
+    <g id="mRead"></g>
+    <g id="mDef"></g>
+  </svg></div>
+
+  <div id="vig"></div>
+  <div id="ui">
+    <div class="say tl" id="s1">Каждый номер даёт точку</div>
+    <div class="say tl" id="s2">Точки жмутся к единице</div>
+    <div class="say bl" id="s3">Коридор вокруг предела</div>
+    <div class="say tl" id="s4">С номера n<sub>ε</sub> все внутри</div>
+    <div class="say bl" id="s5">Коридор у́же, номер дальше</div>
+    <div class="say tl" id="s6">И снова все внутри</div>
+    <div class="say tl" id="s7">Так записывают предел</div>
+  </div>
+  <div id="fade"></div>
+  <div id="dbg"><button id="dPlay">Pause</button><input id="dScrub" type="range" min="0" max="1000" value="0"><span id="dClock">0.00s</span></div>
+</div>
+
+<script src="assets/vendor/gsap.min.js"></script>
+<script>
+/* ================= оформление: три палитры сайта =================
+   Роли цветов как в анимации seq-corridor на странице темы: точки внутри коридора — ca (fig-a),
+   коридор и линия α — cb (fig-b), номер n_ε — cc (fig-c), точки вне коридора — cd (fig-d). */
+const TH = {
+  museum: {bg1:'#141516',bg2:'#272a2c',ink:'#ebe4d4',mute:'#a49d8e',ca:'#e6cf98',cb:'#8fb6d9',cc:'#e0866a',cd:'#a6cf8c',pos:'#a6cf8c',neg:'#e0866a',
+           grid:'rgba(201,164,92,.10)',axis:'rgba(201,164,92,.40)',glow:'rgba(201,164,92,.20)',ghost:'rgba(201,164,92,.05)',vig:'rgba(0,0,0,.55)',
+           tshadow:'0 4px 24px rgba(0,0,0,.6)','f-disp':"'Playfair Display Variable', Georgia, serif",'f-label':"'Literata Variable', Georgia, serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':500,'disp-ls':'0'},
+  depth:  {bg1:'#050608',bg2:'#0f1524',ink:'#e6ebf5',mute:'#8e97ab',ca:'#8db0ff',cb:'#5fe0e0',cc:'#ff8a6b',cd:'#b5f07a',pos:'#b5f07a',neg:'#ff8a6b',
+           grid:'rgba(90,140,255,.10)',axis:'rgba(90,140,255,.46)',glow:'rgba(47,102,240,.30)',ghost:'rgba(90,140,255,.06)',vig:'rgba(0,0,0,.6)',
+           tshadow:'0 0 28px rgba(47,102,240,.35)','f-disp':"'Forum', Georgia, serif",'f-label':"'Golos Text Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'.01em'},
+  fog:    {bg1:'#08120f',bg2:'#16291f',ink:'#e3efe9',mute:'#95aba3',ca:'#8fe3c0',cb:'#9cc8ff',cc:'#f0a07a',cd:'#e8e08a',pos:'#e8e08a',neg:'#f0a07a',
+           grid:'rgba(170,230,205,.09)',axis:'rgba(143,227,192,.38)',glow:'rgba(143,227,192,.17)',ghost:'rgba(170,230,205,.05)',vig:'rgba(0,0,0,.5)',
+           tshadow:'0 4px 24px rgba(0,0,0,.55)','f-disp':"'Literata Variable', Georgia, serif",'f-label':"'Manrope Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'0'}
+};
+const $ = s => document.querySelector(s), stage = $('#stage');
+let theme = '';
+function detectTheme() {
+  const p = new URLSearchParams(location.search).get('theme');
+  if (p && TH[p]) return p;
+  try { const d = parent !== window && parent.document.documentElement.dataset.theme; if (d && TH[d]) return d; } catch (e) { /* другой источник — без темы родителя */ }
+  try { const s = localStorage.getItem('vyshmat.theme'); if (s && TH[s]) return s; } catch (e) { /* хранилище недоступно */ }
+  return 'depth';
+}
+function applyTheme() {
+  const id = detectTheme(); if (id === theme) return; theme = id;
+  for (const [k, v] of Object.entries(TH[id])) stage.style.setProperty('--' + k, v);
+  document.documentElement.style.setProperty('--bg1', TH[id].bg1);
+}
+applyTheme(); setInterval(applyTheme, 500);   // тема сайта поменялась — ролик перекрашивается
+
+/* ================= основа ================= */
+const W = 1920, H = 1080, DUR = 34, NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const win = (t, a, b, fi = .4, fo = .4) => Math.min(smooth(ramp(t, a, a + fi)), 1 - smooth(ramp(t, b - fo, b)));
+const lerp = (a, b, u) => a + (b - a) * u;
+const backOut = u => { const c = 1.7; return u <= 0 ? 0 : u >= 1 ? 1 : 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+function fit() { const s = Math.min(innerWidth / W, innerHeight / H); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+
+/* ε для табло: до трёх знаков после запятой, лишние нули убраны, запятая десятичная */
+const fmtEps = v => v.toFixed(3).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+
+/* ================= математика: последовательность и номер n_ε ================= */
+const ALPHA = 1, NMAX = 30;                      // предел и сколько точек видно в кадре
+const x = n => 1 + (n % 2 ? -1 : 1) / n;         // xₙ = 1 + (−1)ⁿ/n
+const TOL = 1e-12;                               // запас на погрешность дробей: точка на границе коридора считается снаружи
+const inside = (n, eps) => Math.abs(x(n) - ALPHA) < eps - TOL;
+/* n_ε по определению: наименьший номер, начиная с которого |xₙ − α| < ε для всех n ≥ n_ε.
+   Ищем последний номер вне коридора (проверка до CHECK_N) и берём следующий. */
+const CHECK_N = 2000;
+function nEps(eps) { let last = 0; for (let n = 1; n <= CHECK_N; n++) if (!inside(n, eps)) last = n; return last + 1; }
+
+/* ε во времени: ступени 0,5 → 0,2 → 0,1 → 0,05, между ними плавно (по логарифму) */
+const EPS_KEYS = [[0, .5], [16.4, .5], [18.0, .2], [19.4, .2], [21.0, .1], [22.4, .1], [24.4, .05]];
+function epsAt(t) {
+  let i = 0; while (i < EPS_KEYS.length - 1 && t > EPS_KEYS[i + 1][0]) i++;
+  const a = EPS_KEYS[i], b = EPS_KEYS[Math.min(i + 1, EPS_KEYS.length - 1)];
+  if (a === b) return a[1];
+  return Math.exp(lerp(Math.log(a[1]), Math.log(b[1]), smooth(ramp(t, a[0], b[0]))));
+}
+
+/* ================= плоскость: номер по горизонтали, значение по вертикали ================= */
+const X0 = 200, DX = 52, Y0 = 800, SY = 360;
+const X = n => X0 + n * DX, Y = v => Y0 - v * SY;
+const XR = 1800;                                  // правый край осей и коридора
+
+const axes = $('#mAxes');
+const axN = S('line', { class: 'ax', x1: X0, y1: Y(0), x2: XR, y2: Y(0) }, axes);
+const axY = S('line', { class: 'ax', x1: X0, y1: Y(-.06), x2: X0, y2: Y(1.7) }, axes);
+const ticks = [];
+for (let n = 5; n <= NMAX; n += 5) {
+  S('line', { class: 'ax', x1: X(n), y1: Y(0) - 8, x2: X(n), y2: Y(0) + 8 }, axes);
+  const tx = S('text', { class: 'sub', x: X(n), y: Y(0) + 56, 'text-anchor': 'middle' }, axes); tx.textContent = String(n);
+}
+const labN = S('text', { class: 'sub it', x: XR + 22, y: Y(0) + 14 }, axes); labN.textContent = 'n';
+const lab0 = S('text', { class: 'sub', x: X0 - 22, y: Y(0) + 16, 'text-anchor': 'end' }, axes); lab0.textContent = '0';
+/* текст с индексами через tspan: части [строка, 'sub' | 'sup' | '', класс]; сдвиги в пикселях от размера шрифта px */
+function richPx(parent, cls, parts, px, attrs = {}) {
+  const e = S('text', { class: cls, ...attrs }, parent);
+  let shift = 0;
+  for (const [str, kind, col] of parts) {
+    const want = kind === 'sub' ? .3 * px : kind === 'sup' ? -.42 * px : 0;
+    const ts = S('tspan', {}, e); ts.textContent = str;
+    if (want !== shift) { ts.setAttribute('dy', (want - shift).toFixed(1)); shift = want; }
+    if (kind) ts.setAttribute('font-size', '64%');
+    if (col) ts.setAttribute('class', col);
+  }
+  return e;
+}
+const labY = richPx(axes, 'sub it', [['x', ''], ['n', 'sub']], 48, { x: X0 + 22, y: Y(1.7) + 16 });
+
+const labels = $('#mLabels');
+const labA = richPx(labels, 'vlab f-b', [['α', ''], [' = 1', '', 'up']], 60, { x: X0 - 26, y: Y(ALPHA) + 20, 'text-anchor': 'end' });
+const labUp = S('text', { class: 'wlab', x: X0 - 26, 'text-anchor': 'end' }, labels); labUp.textContent = 'α + ε'; labUp.style.fill = 'var(--cb)';
+const labDn = S('text', { class: 'wlab', x: X0 - 26, 'text-anchor': 'end' }, labels); labDn.textContent = 'α − ε'; labDn.style.fill = 'var(--cb)';
+const labNe = richPx(labels, 'wlab', [['n', ''], ['ε', 'sub']], 44, { 'text-anchor': 'middle' }); labNe.style.fill = 'var(--cc)'; labNe.style.fontStyle = 'italic';
+/* формула последовательности в правом верхнем углу */
+const formula = richPx(labels, 'num f-ink', [['x', '', 'it'], ['n', 'sub', 'it'], [' = 1 + (−1)', ''], ['n', 'sup', 'it'], ['/', ''], ['n', '', 'it']], 60,
+  { x: XR, y: 150, 'text-anchor': 'end' });
+
+/* точки: у каждой два кружка (внутри и снаружи коридора) и ореол для тех, что после n_ε */
+const DOTS = [], HALOS = [];
+for (let n = 1; n <= NMAX; n++) {
+  const g = S('g', {}, $('#dots'));
+  const cIn = S('circle', { r: 10, class: 'f-a' }, g), cOut = S('circle', { r: 10, class: 'f-d' }, g);
+  DOTS.push({ g, cIn, cOut });
+  HALOS.push(S('circle', { r: 24, class: 'f-a', cx: X(n), cy: Y(x(n)) }, $('#halos')));
+}
+/* появление точек по одной: сначала медленно, потом чаще */
+const tAppear = n => 1.0 + 5.0 * Math.pow((n - 1) / (NMAX - 1), .8);
+
+/* табло: ε и n_ε */
+const R = $('#mRead');
+const rEps = richPx(R, 'num', [['ε', '', 'it'], [' = ', ''], ['0,5', '']], 60, { x: 1580, y: 944 }); rEps.style.fill = 'var(--cb)';
+const rNe = richPx(R, 'num', [['n', '', 'it'], ['ε', 'sub', 'it'], [' = ', ''], ['3', '']], 60, { x: 1580, y: 1024 }); rNe.style.fill = 'var(--cc)';
+const rEpsVal = rEps.querySelectorAll('tspan')[2], rNeVal = rNe.querySelectorAll('tspan')[3];
+
+/* определение в конце: куски появляются по очереди, рисунок отзывается */
+const D = $('#mDef');
+const DEF = [                                     // [шаг появления, [строка, индекс, класс]]
+  [0, ['lim ', '']], [0, ['x', '', 'it']], [0, ['n', 'sub', 'it']], [0, [' = ', '']], [0, ['α', '', 'it']], [0, ['  ⇔  ', '']],
+  [1, ['∀', '', 'f-b']], [1, ['ε', '', 'f-b it']], [1, [' > 0', '', 'f-b']],
+  [2, ['  ∃', '', 'f-c']], [2, ['n', '', 'f-c it']], [2, ['ε', 'sub', 'f-c it']], [2, [' ∈ ℕ:', '', 'f-c']],
+  [3, ['  ∀', '', 'f-a']], [3, ['n', '', 'f-a it']], [3, [' ≥ ', '', 'f-a']], [3, ['n', '', 'f-a it']], [3, ['ε', 'sub', 'f-a it']],
+  [3, ['  |', '', 'f-a']], [3, ['x', '', 'f-a it']], [3, ['n', 'sub', 'f-a it']], [3, [' − ', '', 'f-a']], [3, ['α', '', 'f-a it']],
+  [3, ['| < ', '', 'f-a']], [3, ['ε', '', 'f-a it']],
+];
+const defText = richPx(D, 'mth', DEF.map(d => d[1]), 64, { x: 120, y: 990 });
+const defSpans = [...defText.querySelectorAll('tspan')], defStep = DEF.map(d => d[0]);
+const defLim = S('text', { class: 'sub', x: 172, y: 1044, 'text-anchor': 'middle', 'font-size': 40 }, D); defLim.style.fontSize = '40px'; defLim.textContent = 'n → ∞';
+
+/* ================= кадр ================= */
+function renderMain(t) {
+  const grid = smooth(ramp(t, .2, 1.0));
+  axes.setAttribute('opacity', grid);
+  $('#mGlow').setAttribute('cx', 980); $('#mGlow').setAttribute('cy', Y(ALPHA)); $('#mGlow').setAttribute('opacity', .5 + .5 * smooth(ramp(t, 6, 8)));
+  formula.setAttribute('opacity', smooth(ramp(t, 1.2, 1.8)));
+
+  // линия α и коридор
+  const aOp = smooth(ramp(t, 6.0, 7.0));
+  const aEnd = lerp(X0, XR, smooth(ramp(t, 6.0, 7.2)));
+  const lA = $('#lineA'); lA.setAttribute('x1', X0); lA.setAttribute('x2', aEnd); lA.setAttribute('y1', Y(ALPHA)); lA.setAttribute('y2', Y(ALPHA)); lA.setAttribute('opacity', aOp);
+  labA.setAttribute('opacity', smooth(ramp(t, 6.4, 7.0)));
+
+  const open = smooth(ramp(t, 8.8, 9.8));
+  const eps = epsAt(t), half = eps * SY * open;
+  const pulseBand = 1 + .9 * win(t, 28.2, 29.6, .3, .6);          // шаг определения «∀ε > 0»
+  const band = $('#band');
+  band.setAttribute('x', X0); band.setAttribute('width', XR - X0); band.setAttribute('y', Y(ALPHA) - half); band.setAttribute('height', 2 * half);
+  band.setAttribute('fill-opacity', (.13 * pulseBand * open).toFixed(3));
+  for (const [ln, s] of [[$('#lineUp'), -1], [$('#lineDn'), 1]]) {
+    ln.setAttribute('x1', X0); ln.setAttribute('x2', XR); ln.setAttribute('y1', Y(ALPHA) + s * half); ln.setAttribute('y2', Y(ALPHA) + s * half); ln.setAttribute('opacity', open * .95);
+  }
+  // подписи α ± ε слева; когда коридор узкий, они уходят, чтобы не налезать на α
+  const sideOp = open * smooth(ramp(half, 44, 64));
+  labUp.setAttribute('y', Y(ALPHA) - half + 15); labDn.setAttribute('y', Y(ALPHA) + half + 15);
+  labUp.setAttribute('opacity', sideOp); labDn.setAttribute('opacity', sideOp);
+
+  // номер n_ε: считаем по определению; линия слегка сглажена по времени, чтобы прыжки читались
+  const ne = nEps(eps);
+  const SM = 8, SDT = .035; let lx = 0, ry = 0;
+  for (let k = 0; k < SM; k++) { const nk = Math.min(nEps(epsAt(t - k * SDT)), NMAX); lx += X(nk); ry += Y(x(nk)); }
+  lx /= SM; ry /= SM;
+  const neOp = smooth(ramp(t, 11.0, 11.6)), pulseN = 1 + win(t, 29.4, 30.6, .3, .6);
+  const vl = $('#vline'); vl.setAttribute('x1', lx); vl.setAttribute('x2', lx); vl.setAttribute('y1', Y(-.02)); vl.setAttribute('y2', Y(1.62));
+  vl.setAttribute('opacity', neOp); vl.setAttribute('stroke-width', 4 * pulseN);
+  labNe.setAttribute('x', lx); labNe.setAttribute('y', Y(1.62) - 18); labNe.setAttribute('opacity', neOp);
+  const ring = $('#ring'); ring.setAttribute('cx', lx); ring.setAttribute('cy', ry); ring.setAttribute('opacity', neOp);
+
+  // зона «после n_ε»: та же полоса, ярче
+  const lit = $('#lit'), litOp = smooth(ramp(t, 11.4, 12.2)), pulseLit = 1 + 1.2 * win(t, 30.6, 32.4, .3, .6);
+  lit.setAttribute('x', lx - DX / 2); lit.setAttribute('width', Math.max(0, XR - lx + DX / 2)); lit.setAttribute('y', Y(ALPHA) - half); lit.setAttribute('height', 2 * half);
+  lit.setAttribute('fill-opacity', (.16 * litOp * pulseLit).toFixed(3));
+
+  // точки: появление по одной, цвет «внутри / снаружи» с мягкой сменой (среднее по нескольким моментам)
+  const colorOn = smooth(ramp(t, 9.6, 10.3));
+  for (let n = 1; n <= NMAX; n++) {
+    const d = DOTS[n - 1], s = backOut(ramp(t, tAppear(n), tAppear(n) + .4));
+    let ins = 0; for (let k = 0; k < 6; k++) ins += inside(n, epsAt(t - k * .03)) ? 1 : 0; ins /= 6;
+    const inK = 1 - colorOn * (1 - ins);
+    d.g.setAttribute('transform', `translate(${X(n)} ${Y(x(n)).toFixed(1)}) scale(${s.toFixed(3)})`);
+    d.cIn.setAttribute('opacity', inK.toFixed(3)); d.cOut.setAttribute('opacity', (1 - inK).toFixed(3));
+    const after = n >= ne ? 1 : 0;
+    HALOS[n - 1].setAttribute('opacity', (.28 * litOp * after * ins * pulseLit).toFixed(3));
+  }
+
+  // табло
+  const rOp = smooth(ramp(t, 9.8, 10.4));
+  rEps.setAttribute('opacity', rOp); rNe.setAttribute('opacity', neOp);
+  rEpsVal.textContent = fmtEps(eps); rNeVal.textContent = String(ne);
+
+  // определение
+  const st = [smooth(ramp(t, 27.0, 27.8)), smooth(ramp(t, 28.2, 28.9)), smooth(ramp(t, 29.4, 30.1)), smooth(ramp(t, 30.6, 31.3))];
+  defSpans.forEach((ts, i) => ts.setAttribute('opacity', st[defStep[i]]));
+  defLim.setAttribute('opacity', st[0]);
+  // «n → ∞» ровно по центру под «lim»: ширину слова меряем в кадре, она зависит от шрифта
+  try { defLim.setAttribute('x', (120 + defSpans[0].getSubStringLength(0, 3) / 2).toFixed(1)); } catch (e) { /* текст ещё не разложен */ }
+}
+
+/* призрачные знаки: медленный дрейф (функция времени), без случайности */
+const GH = [...document.querySelectorAll('#ghosts span')];
+const GP = [[1180, 60, .11, 0], [80, 560, .09, 1.7], [1220, 700, .13, 3.1], [640, 280, .07, 4.4], [1300, 380, .1, 5.6]];
+function renderGhosts(t) {
+  GH.forEach((el, i) => { const [x0, y0, f, ph] = GP[i];
+    el.style.transform = `translate(${(x0 + 46 * Math.sin(f * t + ph)).toFixed(1)}px, ${(y0 + 22 * Math.cos(f * .8 * t + ph)).toFixed(1)}px)`; });
+}
+
+/* ================= шкала: большие фразы ================= */
+const tl = gsap.timeline({ paused: true });
+/* вход с размытием по направлению движения; выход быстрее входа */
+function say(sel, tIn, tOut, from = 'left') {
+  const dx = from === 'left' ? -90 : from === 'right' ? 90 : 0, dy = from === 'up' ? -60 : from === 'down' ? 60 : 0;
+  tl.fromTo(sel, { opacity: 0, x: dx, y: dy, filter: 'blur(16px)' }, { opacity: 1, x: 0, y: 0, filter: 'blur(0px)', duration: .8, ease: 'power4.out', immediateRender: false }, tIn);
+  tl.to(sel, { opacity: 0, y: -40, filter: 'blur(12px)', duration: .4, ease: 'power2.in' }, tOut);
+}
+say('#s1', .5, 4.8, 'left');
+say('#s2', 5.4, 8.6, 'left');
+say('#s3', 9.0, 12.4, 'down');
+say('#s4', 12.0, 16.2, 'left');
+say('#s5', 16.6, 23.2, 'down');
+say('#s6', 22.6, 26.4, 'left');
+say('#s7', 27.0, 33.0, 'up');
+tl.to({}, { duration: .01 }, DUR);
+
+function render() {
+  const t = tl.time();
+  renderMain(t); renderGhosts(t);
+  $('#fade').style.opacity = Math.max(1 - smooth(ramp(t, 0, .5)), smooth(ramp(t, 33.4, 34))).toFixed(3);
+}
+gsap.ticker.add(render);
+
+/* ================= управление: автозапуск и повтор, без плеера =================
+   Пауза бывает по трём причинам: зритель нажал «Пауза» (кнопка под роликом на сайте или пробел),
+   ролик ушёл с экрана (зачем крутить невидимое) или в системе включено «уменьшить движение» —
+   тогда ролик сам не запускается и показывает итоговый кадр с узким коридором и определением. */
+const q = new URLSearchParams(location.search);
+const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const REST_FRAME = 32.6;
+let userPaused = REDUCE || q.has('clean'), onScreen = true, started = false;
+function postState() { if (parent !== window) parent.postMessage({ vyshmat: 'video-state', paused: userPaused }, '*'); }
+function sync() {
+  if (!started) return;
+  const run = !userPaused && onScreen;
+  if (run && tl.paused()) tl.play(); else if (!run && !tl.paused()) tl.pause();
+}
+let atRest = false;                          // стоим на итоговом кадре из-за «уменьшить движение»
+function toggle() { userPaused = !userPaused; if (!userPaused && atRest) { atRest = false; tl.time(0); } sync(); postState(); }
+function start() { tl.play(0); }
+tl.eventCallback('onComplete', () => { if (!userPaused && onScreen) start(); });
+window.OPENER = { W, H, DURATION: DUR, tl, ready: false, seek(t) { tl.pause(t, false); render(); }, play: start, seekFrame(t) { this.seek(t); return Promise.resolve(); } };
+addEventListener('keydown', e => {
+  if (/^[rR]$/.test(e.key)) { userPaused = false; start(); postState(); }
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+});
+addEventListener('message', e => { const d = e.data; if (e.source === parent && d && d.vyshmat === 'video' && d.cmd === 'toggle') toggle(); });
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; sync(); }).observe(stage);
+if (q.has('debug')) {
+  const dbg = $('#dbg'); dbg.style.display = 'flex'; const sc = $('#dScrub'), ck = $('#dClock'); let drag = false;
+  gsap.ticker.add(() => { if (!drag) sc.value = String(tl.time() / DUR * 1000); ck.textContent = tl.time().toFixed(2) + 's'; $('#dPlay').textContent = tl.paused() ? 'Play' : 'Pause'; });
+  sc.addEventListener('pointerdown', () => { drag = true; tl.pause(); }); addEventListener('pointerup', () => drag = false);
+  sc.addEventListener('input', () => { tl.pause(); tl.time(sc.value / 1000 * DUR); }); $('#dPlay').onclick = () => tl.paused() ? tl.play() : tl.pause();
+}
+document.fonts.ready.then(() => {
+  started = true;
+  if (REDUCE && !q.has("clean")) { window.OPENER.seek(REST_FRAME); atRest = true; } else render();
+  window.OPENER.ready = true;
+  if (!userPaused) start();
+  postState();
+});
+</script>
+</body>
+</html>

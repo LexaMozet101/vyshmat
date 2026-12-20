@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="ru">
+<!-- Made with the Bang Motion skill by Bang Tutorial (https://youtube.com/bangtutorial) - MIT -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ролик: метод Гаусса — лесенка из нулей</title>
+<!--
+  Ролик к теме «Метод Гаусса, ранг матрицы». 34 с, 16:9, без звука.
+  Главная мысль: элементарными преобразованиями строк под ведущими элементами набиваем нули,
+  матрица становится ступенчатой («лесенка»), потом обратным ходом снизу вверх находим z, y, x.
+  Число ненулевых ступенек — ранг. Система (I) x + 2y + z = 3, (II) 2x + 5y + 3z = 7, (III) 3x + 5y + 4z = 12.
+  Все числа в кадре (шаги, «призрачные» строки, ответ, ранг) считаются кодом из матрицы M0.
+  Всё, что видно в кадре, считается из времени шкалы tl.time() (никаких Date.now / Math.random),
+  поэтому кадр всегда один и тот же: можно листать (?debug=1) и снимать покадрово (?clean=1).
+  Цвета и шрифты берутся из оформления сайта: ?theme=..., тема страницы-родителя (iframe) или сохранённая тема.
+-->
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg1,#141516)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:var(--f-label);
+  background:radial-gradient(120% 95% at 28% 100%,var(--bg2),var(--bg1) 70%)}
+#stage svg{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.view{position:absolute;inset:0}
+/* призрачные знаки на заднем плане: медленно плывут, под текстом почти не видны */
+#ghosts{position:absolute;inset:0;pointer-events:none}
+#ghosts span{position:absolute;left:0;top:0;font-family:var(--f-disp);font-size:280px;line-height:1;color:var(--ghost);white-space:nowrap}
+/* цвета через классы: переменные темы работают и в SVG */
+.f-a{fill:var(--ca)}.f-b{fill:var(--cb)}.f-c{fill:var(--cc)}.f-pos{fill:var(--pos)}.f-neg{fill:var(--neg)}.f-ink{fill:var(--ink)}.f-mute{fill:var(--mute)}
+.s-a{stroke:var(--ca)}.s-b{stroke:var(--cb)}.s-c{stroke:var(--cc)}.s-pos{stroke:var(--pos)}.s-neg{stroke:var(--neg)}.s-ink{stroke:var(--ink)}.s-mute{stroke:var(--mute)}
+.vlab{font-family:var(--f-math);font-style:italic;font-weight:700;font-size:60px;paint-order:stroke;stroke:var(--bg1);stroke-width:10px;stroke-linejoin:round}
+.wlab{font-family:var(--f-label);font-size:44px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round}
+.num{font-family:var(--f-math);font-size:60px;font-weight:500;font-variant-numeric:tabular-nums}
+.sub{font-family:var(--f-math);font-size:48px;font-weight:500;fill:var(--mute);font-variant-numeric:tabular-nums}
+.cell{font-family:var(--f-math);font-size:72px;font-weight:500;font-variant-numeric:tabular-nums}
+.eq{font-family:var(--f-math);font-size:64px;font-weight:500;fill:var(--ink);font-variant-numeric:tabular-nums}
+.hd{font-family:var(--f-math);font-style:italic;font-size:46px;fill:var(--mute)}
+.bar{stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.dash{fill:none;stroke:var(--mute);stroke-width:3;stroke-dasharray:14 12}
+/* большая фраза: один уровень текста, плюс подписи внутри мира */
+.say{position:absolute;font-family:var(--f-disp);font-weight:var(--disp-w);font-size:96px;line-height:1.05;letter-spacing:var(--disp-ls);
+  color:var(--ink);text-shadow:var(--tshadow);white-space:nowrap;opacity:0}
+.tl{left:120px;top:88px}.bl{left:120px;bottom:78px}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(95% 95% at 50% 50%,transparent 60%,var(--vig))}
+#fade{position:absolute;inset:0;pointer-events:none;background:var(--bg1);opacity:0}
+#dbg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;gap:12px;align-items:center;padding:10px 16px;border-radius:14px;
+  background:rgba(14,16,22,.9);color:#cfd5e3;font:13px system-ui;z-index:50}
+#dbg input{width:420px}#dbg span{font-variant-numeric:tabular-nums;min-width:6ch}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <radialGradient id="gGlow"><stop offset="0" style="stop-color:var(--glow)"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient>
+  </defs></svg>
+  <div id="ghosts"><span>rg A</span><span>(A | b)</span><span>∼</span><span>0</span></div>
+
+  <!-- один вид: расширенная матрица, справа обратный ход -->
+  <div id="vMain" class="view"><svg viewBox="0 0 1920 1080">
+    <g id="mat">
+      <circle id="mGlow" r="560" cx="960" cy="520" fill="url(#gGlow)"/>
+      <g id="mHl"></g>
+      <g id="mStair"></g>
+      <g id="mFrame"></g>
+      <g id="mEqs"></g>
+      <g id="mCells"></g>
+      <g id="mGhost"></g>
+      <g id="mOps"></g>
+      <g id="mBadges"></g>
+    </g>
+    <g id="bBack"></g>
+  </svg></div>
+
+  <div id="vig"></div>
+  <div id="ui">
+    <div class="say tl" id="s1">Уравнения становятся строками</div>
+    <div class="say bl" id="s2">Под ведущим числом делаем нули</div>
+    <div class="say tl" id="s3">Получилась лесенка</div>
+    <div class="say bl" id="s4">Обратный ход идёт снизу вверх</div>
+    <div class="say tl" id="s5"></div>
+    <div class="say bl" id="s6"></div>
+  </div>
+  <div id="fade"></div>
+  <div id="dbg"><button id="dPlay">Pause</button><input id="dScrub" type="range" min="0" max="1000" value="0"><span id="dClock">0.00s</span></div>
+</div>
+
+<script src="assets/vendor/gsap.min.js"></script>
+<script>
+/* ================= оформление: три палитры сайта =================
+   Роли цветов как в анимации «Метод Гаусса по шагам» на странице темы:
+   ca — ведущий элемент и строки, которые меняются; cb — столбец свободных членов; pos — нули-лесенка и ответ. */
+const TH = {
+  museum: {bg1:'#141516',bg2:'#272a2c',ink:'#ebe4d4',mute:'#a49d8e',ca:'#e6cf98',cb:'#8fb6d9',cc:'#e0866a',pos:'#a6cf8c',neg:'#e0866a',
+           grid:'rgba(201,164,92,.10)',axis:'rgba(201,164,92,.40)',glow:'rgba(201,164,92,.20)',ghost:'rgba(201,164,92,.05)',vig:'rgba(0,0,0,.55)',
+           tshadow:'0 4px 24px rgba(0,0,0,.6)','f-disp':"'Playfair Display Variable', Georgia, serif",'f-label':"'Literata Variable', Georgia, serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':500,'disp-ls':'0'},
+  depth:  {bg1:'#050608',bg2:'#0f1524',ink:'#e6ebf5',mute:'#8e97ab',ca:'#8db0ff',cb:'#5fe0e0',cc:'#ff8a6b',pos:'#b5f07a',neg:'#ff8a6b',
+           grid:'rgba(90,140,255,.10)',axis:'rgba(90,140,255,.46)',glow:'rgba(47,102,240,.30)',ghost:'rgba(90,140,255,.06)',vig:'rgba(0,0,0,.6)',
+           tshadow:'0 0 28px rgba(47,102,240,.35)','f-disp':"'Forum', Georgia, serif",'f-label':"'Golos Text Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'.01em'},
+  fog:    {bg1:'#08120f',bg2:'#16291f',ink:'#e3efe9',mute:'#95aba3',ca:'#8fe3c0',cb:'#9cc8ff',cc:'#f0a07a',pos:'#e8e08a',neg:'#f0a07a',
+           grid:'rgba(170,230,205,.09)',axis:'rgba(143,227,192,.38)',glow:'rgba(143,227,192,.17)',ghost:'rgba(170,230,205,.05)',vig:'rgba(0,0,0,.5)',
+           tshadow:'0 4px 24px rgba(0,0,0,.55)','f-disp':"'Literata Variable', Georgia, serif",'f-label':"'Manrope Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'0'}
+};
+const $ = s => document.querySelector(s), stage = $('#stage');
+let theme = '';
+function detectTheme() {
+  const p = new URLSearchParams(location.search).get('theme');
+  if (p && TH[p]) return p;
+  try { const d = parent !== window && parent.document.documentElement.dataset.theme; if (d && TH[d]) return d; } catch (e) { /* другой источник — без темы родителя */ }
+  try { const s = localStorage.getItem('vyshmat.theme'); if (s && TH[s]) return s; } catch (e) { /* хранилище недоступно */ }
+  return 'depth';
+}
+function applyTheme() {
+  const id = detectTheme(); if (id === theme) return; theme = id;
+  for (const [k, v] of Object.entries(TH[id])) stage.style.setProperty('--' + k, v);
+  document.documentElement.style.setProperty('--bg1', TH[id].bg1);
+}
+applyTheme(); setInterval(applyTheme, 500);   // тема сайта поменялась — ролик перекрашивается
+
+/* ================= основа ================= */
+const W = 1920, H = 1080, DUR = 34, NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const win = (t, a, b, fi = .4, fo = .4) => Math.min(smooth(ramp(t, a, a + fi)), 1 - smooth(ramp(t, b - fo, b)));
+const lerp = (a, b, u) => a + (b - a) * u;
+function fit() { const s = Math.min(innerWidth / W, innerHeight / H); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+function text(parent, cls, str, attrs = {}) { const e = S('text', { class: cls, ...attrs }, parent); e.textContent = str; return e; }
+const pts = arr => arr.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+const fmt = v => (v < 0 ? '−' : '') + Math.abs(v);        // целое, минус настоящий
+const ROM = ['I', 'II', 'III'], VARS = ['x', 'y', 'z'];
+
+/* ================= математика: всё из матрицы M0 =================
+   Прямой ход без перестановок: ведущий элемент на диагонали, множитель k = a[i][c] / a[c][c] обязан быть целым
+   (матрица подобрана так; иначе ролик честно падает с ошибкой, а не показывает неверные числа). */
+const M0 = [[1, 2, 1, 3], [2, 5, 3, 7], [3, 5, 4, 12]];
+const N = 3;
+const OPS = [];                                   // шаги прямого хода: строка i −= k·строка src
+let cur = M0.map(r => r.slice());
+for (let c = 0; c < N; c++) {
+  if (cur[c][c] === 0) throw new Error('нулевой ведущий элемент');
+  for (let i = c + 1; i < N; i++) {
+    const k = cur[i][c] / cur[c][c];
+    if (k === 0) continue;
+    if (!Number.isInteger(k)) throw new Error('дробный множитель');
+    const before = cur[i].slice(), ghost = cur[c].map(v => -k * v), after = before.map((v, j) => v + ghost[j]);
+    OPS.push({ i, src: c, c, k, before, ghost, after });
+    cur[i] = after;
+  }
+}
+const ECH = cur;                                   // ступенчатый вид
+const RANK = ECH.filter(r => r.slice(0, N).some(v => v !== 0)).length;
+const SOL = [];                                    // обратный ход снизу вверх
+for (let i = N - 1; i >= 0; i--) {
+  let rhs = ECH[i][N];
+  for (let j = i + 1; j < N; j++) rhs -= ECH[i][j] * SOL[j];
+  const v = rhs / ECH[i][i];
+  if (!Number.isInteger(v)) throw new Error('дробный ответ');
+  SOL[i] = v;
+}
+/* подпись операции: «II − 2·I», «III + II» */
+const coefStr = k => Math.abs(k) === 1 ? '' : Math.abs(k) + '·';
+const opName = o => `${ROM[o.i]} ${o.k > 0 ? '−' : '+'} ${coefStr(o.k)}${ROM[o.src]}`;
+const ghostName = o => `${o.k > 0 ? '−' : '+'}${coefStr(o.k)}${ROM[o.src]}`;
+/* уравнение строки кусками [текст, класс]; known — найденные неизвестные (подставляются и подсвечиваются) */
+function eqParts(row, known) {
+  const parts = []; let first = true;
+  for (let j = 0; j < N; j++) {
+    const c = row[j]; if (c === 0) continue;
+    const sg = first ? (c < 0 ? '−' : '') : (c < 0 ? ' − ' : ' + ');
+    first = false;
+    if (known && known[j] !== undefined) {
+      const v = known[j], vs = v < 0 ? `(${fmt(v)})` : fmt(v);
+      parts.push([sg + coefStr(c), null], [vs, 'f-pos']);
+    } else parts.push([sg + (Math.abs(c) === 1 ? '' : Math.abs(c)) + VARS[j], null]);
+  }
+  parts.push([' = ' + fmt(row[N]), null]);
+  return parts;
+}
+const plainEq = row => eqParts(row).map(p => p[0]).join('');
+
+/* ================= раскладка ================= */
+const ROW_Y = [380, 520, 660], COL_X = [720, 870, 1020, 1200], BAR_X = 1110, BR_L = 630, BR_R = 1290, BR_T = 292, BR_B = 760;
+const BASE = 26, SHIFT = -420;                     // базовая линия цифр; сдвиг матрицы влево на обратный ход
+const OP_X = 1350;
+const OPS_T = [5.6, 8.0, 10.9];                    // начала шагов прямого хода
+const PIV_T = [[0, 5.0], [10.3, 10.8], [13.0, 13.5]];   // когда рамка ведущего элемента переезжает на диагональ
+const BACK_T = [18.0, 20.2, 22.9];                 // обратный ход: строки III, II, I
+const STG = .85;                                   // сколько стоит каждая стадия уравнения
+
+/* ---------- рамка матрицы ---------- */
+const mFrame = $('#mFrame');
+const brL = S('path', { d: `M ${BR_L + 18} ${BR_T} q -18 0 -18 18 V ${BR_B - 18} q 0 18 18 18`, fill: 'none', class: 's-ink', 'stroke-width': 4, 'stroke-linecap': 'round' }, mFrame);
+const brR = S('path', { d: `M ${BR_R - 18} ${BR_T} q 18 0 18 18 V ${BR_B - 18} q 0 18 -18 18`, fill: 'none', class: 's-ink', 'stroke-width': 4, 'stroke-linecap': 'round' }, mFrame);
+const bar = S('line', { class: 's-mute', 'stroke-width': 3, x1: BAR_X, x2: BAR_X, y1: BR_T + 14, y2: BR_B - 14 }, mFrame);
+const heads = VARS.map((v, j) => text(mFrame, 'hd', v, { x: COL_X[j], y: BR_T - 26, 'text-anchor': 'middle' }));
+const rowLabs = ROM.map((r, i) => text(mFrame, 'sub', r, { x: BR_L - 34, y: ROW_Y[i] + 17, 'text-anchor': 'end' }));
+
+/* ---------- исходная система: строки-уравнения, которые превращаются в строки матрицы ---------- */
+const eqStart = M0.map((row, i) => text($('#mEqs'), 'cell f-ink', plainEq(row), { x: 960, y: ROW_Y[i] + BASE, 'text-anchor': 'middle' }));
+
+/* ---------- клетки: у каждой две надписи, чтобы при пересчёте старое уходило вверх, новое приходило снизу ---------- */
+const cells = M0.map((row, i) => row.map((v, j) => ({
+  a: text($('#mCells'), 'cell', '', { x: COL_X[j], 'text-anchor': 'middle' }),
+  b: text($('#mCells'), 'cell', '', { x: COL_X[j], 'text-anchor': 'middle' }),
+})));
+const flipT = (o, j) => OPS_T[o] + 1.2 + j * .09;  // когда в шаге o пересчитывается клетка столбца j
+
+/* ---------- подсветка строк, ведущий элемент, вспышки нулей ---------- */
+const mHl = $('#mHl');
+const hlRow = S('rect', { x: BR_L - 20, width: BR_R - BR_L + 40, height: 112, rx: 18, class: 'f-a' }, mHl);
+const srcRow = S('rect', { x: BR_L - 20, width: BR_R - BR_L + 40, height: 112, rx: 18, fill: 'none', class: 's-a', 'stroke-width': 3, 'stroke-dasharray': '12 10' }, mHl);
+const pivot = S('rect', { width: 118, height: 108, rx: 16, class: 'f-a s-a', 'stroke-width': 4 }, mHl);
+const pulses = OPS.map(() => S('circle', { r: 60, class: 'f-pos' }, mHl));
+
+/* ---------- лесенка ---------- */
+const sepY = i => (ROW_Y[i - 1] + ROW_Y[i]) / 2, sepX = j => (COL_X[j - 1] + COL_X[j]) / 2;
+const STAIR = [[BR_L + 6, sepY(1)]];
+for (let i = 1; i < N; i++) { STAIR.push([sepX(i), sepY(i)]); STAIR.push([sepX(i), i + 1 < N ? sepY(i + 1) : BR_B - 4]); }
+const stairLen = STAIR.reduce((s, p, i) => i ? s + Math.hypot(p[0] - STAIR[i - 1][0], p[1] - STAIR[i - 1][1]) : 0, 0);
+const stair = S('polyline', { points: pts(STAIR), fill: 'none', class: 's-pos', 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+  'stroke-dasharray': stairLen.toFixed(1) }, $('#mStair'));
+
+/* ---------- «призрачная» строка: копия ведущей строки, умноженная на −k, съезжает под изменяемую строку ---------- */
+const ghosts = OPS.map(o => ({
+  src: o.ghost.map((v, j) => text($('#mGhost'), 'cell f-a', fmt(-v / o.k), { x: COL_X[j], 'text-anchor': 'middle' })),
+  mul: o.ghost.map((v, j) => text($('#mGhost'), 'cell f-a', fmt(v), { x: COL_X[j], 'text-anchor': 'middle' })),
+  lab: text($('#mGhost'), 'sub f-a', ghostName(o), { x: BR_L - 34, 'text-anchor': 'end' }),
+  op: text($('#mOps'), 'num f-a', opName(o), { x: OP_X, y: ROW_Y[o.i] + 21 }),
+}));
+
+/* ---------- значки ступенек для ранга ---------- */
+const badges = ECH.map((row, i) => {
+  const g = S('g', {}, $('#mBadges'));
+  S('circle', { cx: 476, cy: ROW_Y[i], r: 30, fill: 'none', class: 's-pos', 'stroke-width': 4 }, g);
+  text(g, 'sub f-pos', String(i + 1), { x: 476, y: ROW_Y[i] + 16, 'text-anchor': 'middle' });
+  return g;
+});
+
+/* ---------- обратный ход: уравнения справа от своих строк ---------- */
+const bBack = $('#bBack'), EQ_X = 1000;
+const backRows = [];                                // по строкам III, II, I
+for (let i = N - 1; i >= 0; i--) {
+  const known = {}; for (let j = i + 1; j < N; j++) known[j] = SOL[j];
+  const stages = [eqParts(ECH[i])];
+  if (ECH[i].slice(i + 1, N).some(v => v !== 0)) stages.push(eqParts(ECH[i], known));
+  stages.push([[VARS[i] + ' = ', null], [fmt(SOL[i]), 'f-pos']]);
+  const els = stages.map(parts => {
+    const e = S('text', { class: 'eq', x: EQ_X, y: ROW_Y[i] + 23 }, bBack);
+    parts.forEach(([s, cls]) => { const sp = S('tspan', cls ? { class: cls } : {}, e); sp.textContent = s; });
+    return e;
+  });
+  backRows.push({ i, els, T: BACK_T[N - 1 - i] });
+}
+const ansFrame = S('rect', { rx: 22, fill: 'none', class: 's-pos', 'stroke-width': 4 }, bBack);
+const ansFill = S('rect', { rx: 22, class: 'f-pos' }, bBack);
+bBack.insertBefore(ansFill, bBack.firstChild);
+const rankTxt = S('text', { class: 'eq', x: EQ_X, y: 850 }, bBack);
+[['rg A = rg(A | b) = ', null], [String(RANK), 'f-pos']].forEach(([s, cls]) => { const sp = S('tspan', cls ? { class: cls } : {}, rankTxt); sp.textContent = s; });
+const rankAug = ECH.filter(r => r.some(v => v !== 0)).length;
+if (rankAug !== RANK) throw new Error('ранги A и (A | b) разные — подпись не годится');
+
+/* большие фразы с числами — тоже из расчёта */
+$('#s5').textContent = 'Ответ: ' + VARS.map((v, j) => `${v} = ${fmt(SOL[j])}`).join(', ');
+$('#s6').textContent = `Ступенек ${RANK}, значит ранг ${RANK}`;
+
+/* ================= кадр по времени ================= */
+function cellState(i, j, t) {
+  // какое значение в клетке сейчас и идёт ли пересчёт
+  let val = M0[i][j], fromV = null, u = 1;
+  OPS.forEach((o, q) => {
+    if (o.i !== i) return;
+    const tf = flipT(q, j);
+    if (o.before[j] === o.after[j]) return;        // число не изменилось — не перелистываем
+    if (t >= tf + .35) val = o.after[j];
+    else if (t >= tf) { fromV = o.before[j]; val = o.after[j]; u = smooth(ramp(t, tf, tf + .35)); }
+  });
+  return { val, fromV, u };
+}
+
+function renderMat(t) {
+  const sh = smooth(ramp(t, 16.4, 17.4));
+  $('#mat').setAttribute('transform', `translate(${(SHIFT * sh).toFixed(1)} 0)`);
+  $('#mGlow').setAttribute('opacity', .5 + .5 * smooth(ramp(t, 0, 2)));
+
+  // 1) уравнения → строки
+  eqStart.forEach((e, i) => {
+    const a = .5 + i * .25, b = 2.3 + i * .25;
+    e.setAttribute('opacity', win(t, a, b + .45, .5, .45));
+    e.setAttribute('transform', `translate(0 ${(18 * (1 - smooth(ramp(t, a, a + .5)))).toFixed(1)})`);
+  });
+  const fr = smooth(ramp(t, 2.6, 3.3));
+  [brL, brR].forEach(e => e.setAttribute('opacity', fr)); bar.setAttribute('opacity', fr * .9);
+  heads.forEach((e, j) => e.setAttribute('opacity', smooth(ramp(t, 3.0 + j * .1, 3.4 + j * .1))));
+  rowLabs.forEach((e, i) => e.setAttribute('opacity', smooth(ramp(t, 3.2 + i * .1, 3.6 + i * .1))));
+
+  // 2) клетки
+  cells.forEach((row, i) => row.forEach((c, j) => {
+    const appear = smooth(ramp(t, 2.45 + i * .25 + j * .06, 2.95 + i * .25 + j * .06));
+    const st = cellState(i, j, t), y = ROW_Y[i] + BASE;
+    const zeroDone = j < i && st.val === 0 && st.fromV === null;
+    const cls = 'cell ' + (zeroDone ? 'f-mute' : j === N ? 'f-b' : 'f-ink');
+    c.a.setAttribute('class', cls); c.b.setAttribute('class', 'cell ' + (j === N ? 'f-b' : 'f-ink'));
+    c.a.textContent = fmt(st.val);
+    if (st.fromV === null) {
+      c.a.setAttribute('y', y + 22 * (1 - appear)); c.a.setAttribute('opacity', appear * (zeroDone ? .75 : 1));
+      c.b.setAttribute('opacity', 0);
+    } else {
+      c.a.setAttribute('y', y + 30 * (1 - st.u)); c.a.setAttribute('opacity', st.u);
+      c.b.textContent = fmt(st.fromV); c.b.setAttribute('y', y - 30 * st.u); c.b.setAttribute('opacity', 1 - st.u);
+    }
+  }));
+
+  // 3) шаги прямого хода
+  let hlOp = 0, hlY = ROW_Y[0], srcOp = 0, srcY = ROW_Y[0];
+  OPS.forEach((o, q) => {
+    const a = OPS_T[q], g = ghosts[q];
+    const w = win(t, a, a + 2.0, .25, .3), ws = win(t, a + .1, a + 1.2, .25, .3);
+    if (w > hlOp) { hlOp = w; hlY = ROW_Y[o.i]; }
+    if (ws > srcOp) { srcOp = ws; srcY = ROW_Y[o.src]; }
+    g.op.setAttribute('opacity', win(t, a, a + 2.1, .3, .3));
+    const u = smooth(ramp(t, a + .3, a + 1.0));
+    const y0 = ROW_Y[o.src] + BASE, y1 = ROW_Y[o.i] + 66 + 16;
+    const fs = lerp(72, 46, u).toFixed(1) + 'px';
+    o.ghost.forEach((_, j) => {
+      const m = smooth(ramp(t, flipT(q, j) - .05, flipT(q, j) + .3));
+      const vis = smooth(ramp(t, a + .3, a + .45)) * (1 - m);
+      const y = lerp(y0, y1, u) - 46 * m;
+      const sw = smooth(ramp(u, .4, .7));         // по дороге строка умножается на −k
+      [[g.src[j], 1 - sw], [g.mul[j], sw]].forEach(([e, op]) => {
+        e.setAttribute('y', y.toFixed(1)); e.style.fontSize = fs; e.setAttribute('opacity', (vis * op * .9).toFixed(3));
+      });
+    });
+    g.lab.setAttribute('y', (y1 - 2).toFixed(1));
+    g.lab.setAttribute('opacity', win(t, a + .7, flipT(q, N) + .3, .3, .3));
+    // вспышка нового нуля под диагональю
+    const tz = flipT(q, o.c) + .3;
+    const pz = win(t, tz, tz + .9, .2, .6);
+    pulses[q].setAttribute('cx', COL_X[o.c]); pulses[q].setAttribute('cy', ROW_Y[o.i] - 4);
+    pulses[q].setAttribute('r', 40 + 30 * smooth(ramp(t, tz, tz + .9))); pulses[q].setAttribute('opacity', (.35 * pz).toFixed(3));
+  });
+  // подсветка строк на обратном ходе
+  backRows.forEach(r => { const w = win(t, r.T - .1, r.T + r.els.length * STG + .1, .3, .3); if (w > hlOp) { hlOp = w; hlY = ROW_Y[r.i]; } });
+  hlRow.setAttribute('y', hlY - 56); hlRow.setAttribute('opacity', (.16 * hlOp).toFixed(3));
+  srcRow.setAttribute('y', srcY - 56); srcRow.setAttribute('opacity', (.7 * srcOp).toFixed(3));
+
+  // 4) ведущий элемент: рамка переезжает по диагонали
+  let pk = 0;
+  PIV_T.forEach(([a, b], k) => { if (k > 0) pk += smooth(ramp(t, a, b)); });
+  const pi = Math.min(Math.floor(pk), N - 1), pf = pk - pi, pn = Math.min(pi + 1, N - 1);
+  const px = lerp(COL_X[pi], COL_X[pn], pf), py = lerp(ROW_Y[pi], ROW_Y[pn], pf);
+  pivot.setAttribute('x', px - 59); pivot.setAttribute('y', py - 58);
+  const pOp = win(t, 5.0, 16.4, .4, .5);
+  pivot.setAttribute('fill-opacity', (.13 * pOp).toFixed(3)); pivot.setAttribute('stroke-opacity', (.9 * pOp).toFixed(3));
+
+  // 5) лесенка: рисуется после прямого хода, на ранге вспыхивает
+  const d = smooth(ramp(t, 13.5, 14.7));
+  stair.setAttribute('stroke-dashoffset', (stairLen * (1 - d)).toFixed(1));
+  stair.setAttribute('opacity', (d > 0 ? 1 : 0) * (.85 + .15 * win(t, 29.2, 31.6, .4, .6)));
+  stair.setAttribute('stroke-width', (6 + 3 * win(t, 29.2, 31.6, .4, .6)).toFixed(2));
+
+  // 6) ранг: по значку на каждую ненулевую строку
+  badges.forEach((g, i) => {
+    const nz = ECH[i].slice(0, N).some(v => v !== 0);
+    const a = 29.4 + i * .45, u = smooth(ramp(t, a, a + .4));
+    g.setAttribute('opacity', nz ? u : 0);
+    g.setAttribute('transform', `translate(476 ${ROW_Y[i]}) scale(${(.6 + .4 * u).toFixed(3)}) translate(-476 ${-ROW_Y[i]})`);
+  });
+}
+
+function renderBack(t) {
+  backRows.forEach(r => {
+    const n = r.els.length;
+    r.els.forEach((e, s) => {
+      const a = r.T + s * STG, last = s === n - 1;
+      const a2 = s ? a + .12 : a;                     // новая стадия входит, когда старая уже почти ушла
+      const inn = smooth(ramp(t, a2, a2 + .35)), out = last ? 0 : smooth(ramp(t, a + STG - .05, a + STG + .2));
+      e.setAttribute('opacity', (inn * (1 - out)).toFixed(3));
+      e.setAttribute('transform', `translate(0 ${(20 * (1 - inn) - 20 * out).toFixed(1)})`);
+    });
+  });
+  // ответ: рамка вокруг трёх итоговых строк
+  const finals = backRows.map(r => r.els[r.els.length - 1]);
+  let x2 = EQ_X; finals.forEach(e => { const bb = e.getBBox(); x2 = Math.max(x2, bb.x + bb.width); });
+  const fx = EQ_X - 40, fy = ROW_Y[0] - 70, fw = x2 - EQ_X + 80, fh = ROW_Y[N - 1] - ROW_Y[0] + 140;
+  const ua = smooth(ramp(t, 25.2, 25.9));
+  [ansFrame, ansFill].forEach(e => { e.setAttribute('x', fx); e.setAttribute('y', fy); e.setAttribute('width', fw.toFixed(1)); e.setAttribute('height', fh); });
+  const per = 2 * (fw + fh);
+  ansFrame.setAttribute('stroke-dasharray', per.toFixed(1)); ansFrame.setAttribute('stroke-dashoffset', (per * (1 - ua)).toFixed(1));
+  ansFrame.setAttribute('opacity', ua > 0 ? .9 : 0);
+  ansFill.setAttribute('opacity', (.10 * ua).toFixed(3));
+  finals.forEach(e => e.firstChild.setAttribute('class', ua > .5 ? 'f-pos' : ''));
+  rankTxt.setAttribute('opacity', smooth(ramp(t, 30.6, 31.2)));
+  rankTxt.setAttribute('transform', `translate(0 ${(20 * (1 - smooth(ramp(t, 30.6, 31.2)))).toFixed(1)})`);
+}
+
+/* призрачные знаки: медленный дрейф (функция времени), без случайности */
+const GH = [...document.querySelectorAll('#ghosts span')];
+const GP = [[1200, 40, .11, 0], [60, 600, .09, 1.7], [1440, 780, .13, 3.1], [1560, 330, .1, 5.6]];
+function renderGhosts(t) {
+  GH.forEach((el, i) => { const [x, y, f, ph] = GP[i];
+    el.style.transform = `translate(${(x + 46 * Math.sin(f * t + ph)).toFixed(1)}px, ${(y + 22 * Math.cos(f * .8 * t + ph)).toFixed(1)}px)`; });
+}
+
+/* ================= шкала: большие фразы ================= */
+const tl = gsap.timeline({ paused: true });
+/* вход с размытием по направлению движения; выход быстрее входа */
+function say(sel, tIn, tOut, from = 'left') {
+  const dx = from === 'left' ? -90 : from === 'right' ? 90 : 0, dy = from === 'up' ? -60 : from === 'down' ? 60 : 0;
+  tl.fromTo(sel, { opacity: 0, x: dx, y: dy, filter: 'blur(16px)' }, { opacity: 1, x: 0, y: 0, filter: 'blur(0px)', duration: .8, ease: 'power4.out', immediateRender: false }, tIn);
+  tl.to(sel, { opacity: 0, y: -40, filter: 'blur(12px)', duration: .4, ease: 'power2.in' }, tOut);
+}
+say('#s1', .4, 4.2, 'left');
+say('#s2', 4.6, 13.1, 'down');
+say('#s3', 13.6, 16.3, 'left');
+say('#s4', 17.2, 24.9, 'down');
+say('#s5', 25.4, 28.6, 'left');
+say('#s6', 29.0, 33.0, 'down');
+tl.to({}, { duration: .01 }, DUR);
+
+function render() {
+  const t = tl.time();
+  renderMat(t); renderBack(t); renderGhosts(t);
+  $('#fade').style.opacity = Math.max(1 - smooth(ramp(t, 0, .5)), smooth(ramp(t, 33.4, 34))).toFixed(3);
+}
+gsap.ticker.add(render);
+
+/* ================= управление: автозапуск и повтор, без плеера =================
+   Пауза бывает по трём причинам: зритель нажал «Пауза» (кнопка под роликом на сайте или пробел),
+   ролик ушёл с экрана (зачем крутить невидимое) или в системе включено «уменьшить движение» —
+   тогда ролик сам не запускается и показывает итоговый кадр: лесенка, ответ и ранг. */
+const q = new URLSearchParams(location.search);
+const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const REST_FRAME = 31.6;
+let userPaused = REDUCE || q.has('clean'), onScreen = true, started = false;
+function postState() { if (parent !== window) parent.postMessage({ vyshmat: 'video-state', paused: userPaused }, '*'); }
+function sync() {
+  if (!started) return;
+  const run = !userPaused && onScreen;
+  if (run && tl.paused()) tl.play(); else if (!run && !tl.paused()) tl.pause();
+}
+let atRest = false;                          // стоим на итоговом кадре из-за «уменьшить движение»
+function toggle() { userPaused = !userPaused; if (!userPaused && atRest) { atRest = false; tl.time(0); } sync(); postState(); }
+function start() { tl.play(0); }
+tl.eventCallback('onComplete', () => { if (!userPaused && onScreen) start(); });
+window.OPENER = { W, H, DURATION: DUR, tl, ready: false, seek(t) { tl.pause(t, false); render(); }, play: start, seekFrame(t) { this.seek(t); return Promise.resolve(); } };
+addEventListener('keydown', e => {
+  if (/^[rR]$/.test(e.key)) { userPaused = false; start(); postState(); }
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+});
+addEventListener('message', e => { const d = e.data; if (e.source === parent && d && d.vyshmat === 'video' && d.cmd === 'toggle') toggle(); });
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; sync(); }).observe(stage);
+if (q.has('debug')) {
+  const dbg = $('#dbg'); dbg.style.display = 'flex'; const sc = $('#dScrub'), ck = $('#dClock'); let drag = false;
+  gsap.ticker.add(() => { if (!drag) sc.value = String(tl.time() / DUR * 1000); ck.textContent = tl.time().toFixed(2) + 's'; $('#dPlay').textContent = tl.paused() ? 'Play' : 'Pause'; });
+  sc.addEventListener('pointerdown', () => { drag = true; tl.pause(); }); addEventListener('pointerup', () => drag = false);
+  sc.addEventListener('input', () => { tl.pause(); tl.time(sc.value / 1000 * DUR); }); $('#dPlay').onclick = () => tl.paused() ? tl.play() : tl.pause();
+}
+document.fonts.ready.then(() => {
+  started = true;
+  if (REDUCE && !q.has("clean")) { window.OPENER.seek(REST_FRAME); atRest = true; } else render();
+  window.OPENER.ready = true;
+  if (!userPaused) start();
+  postState();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ru">
+<!-- Made with the Bang Motion skill by Bang Tutorial (https://youtube.com/bangtutorial) - MIT -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ролик: кривые второго порядка как сечения конуса</title>
+<!--
+  Ролик к темам «Эллипс», «Гипербола», «Парабола» (вопросы 15–17). 36 с, 16:9, без звука.
+  Главная мысль: окружность, эллипс, парабола и гипербола — сечения одного двойного конуса плоскостью,
+  и вид кривой задаёт одно число, эксцентриситет ε = cos β / cos α
+  (β — угол между плоскостью и осью конуса, α — половина угла раствора конуса).
+  Плоскость поперёк оси: ε = 0, окружность; наклонена круче образующей: 0 < ε < 1, эллипс;
+  параллельна образующей: β = α, ε = 1, парабола; ещё круче: ε > 1, гипербола, плоскость режет обе полости.
+  Линия сечения считается честно: каждая образующая конуса пересекается с плоскостью, точки соединяются.
+  Справа та же кривая в своей плоскости (плоскость видна прямо), под ней шкала ε с бегунком.
+  Всё, что видно в кадре, считается из времени шкалы tl.time() (никаких Date.now / Math.random),
+  поэтому кадр всегда один и тот же: можно листать (?debug=1) и снимать покадрово (?clean=1).
+  Цвета и шрифты берутся из оформления сайта: ?theme=..., тема страницы-родителя (iframe) или сохранённая тема.
+-->
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg1,#141516)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:var(--f-label);
+  background:radial-gradient(120% 95% at 28% 100%,var(--bg2),var(--bg1) 70%)}
+#stage svg{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.view{position:absolute;inset:0}
+.view.off{visibility:hidden}
+/* призрачные знаки на заднем плане: медленно плывут, под текстом почти не видны */
+#ghosts{position:absolute;inset:0;pointer-events:none}
+#ghosts span{position:absolute;left:0;top:0;font-family:var(--f-disp);font-size:280px;line-height:1;color:var(--ghost);white-space:nowrap}
+/* цвета через классы: переменные темы работают и в SVG */
+.f-a{fill:var(--ca)}.f-b{fill:var(--cb)}.f-c{fill:var(--cc)}.f-pos{fill:var(--pos)}.f-neg{fill:var(--neg)}.f-ink{fill:var(--ink)}.f-mute{fill:var(--mute)}
+.s-a{stroke:var(--ca)}.s-b{stroke:var(--cb)}.s-c{stroke:var(--cc)}.s-pos{stroke:var(--pos)}.s-neg{stroke:var(--neg)}.s-ink{stroke:var(--ink)}.s-mute{stroke:var(--mute)}
+.gl{stroke:var(--grid);stroke-width:2}.ax{stroke:var(--axis);stroke-width:3}
+.vlab{font-family:var(--f-math);font-style:italic;font-weight:700;font-size:60px;paint-order:stroke;stroke:var(--bg1);stroke-width:10px;stroke-linejoin:round}
+.wlab{font-family:var(--f-label);font-size:44px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round}
+.num{font-family:var(--f-math);font-size:60px;font-weight:500;font-variant-numeric:tabular-nums}
+.sub{font-family:var(--f-math);font-size:48px;font-weight:500;fill:var(--mute);font-variant-numeric:tabular-nums}
+.bar{stroke:var(--ink);stroke-width:4;stroke-linecap:round}
+.dash{fill:none;stroke:var(--mute);stroke-width:3;stroke-dasharray:14 12}
+.it{font-style:italic}
+/* большая фраза: один уровень текста, плюс подписи внутри мира */
+.say{position:absolute;font-family:var(--f-disp);font-weight:var(--disp-w);font-size:96px;line-height:1.05;letter-spacing:var(--disp-ls);
+  color:var(--ink);text-shadow:var(--tshadow);white-space:nowrap;opacity:0}
+.tl{left:120px;top:72px}.bl{left:120px;bottom:78px}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(95% 95% at 50% 50%,transparent 60%,var(--vig))}
+#fade{position:absolute;inset:0;pointer-events:none;background:var(--bg1);opacity:0}
+#dbg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;gap:12px;align-items:center;padding:10px 16px;border-radius:14px;
+  background:rgba(14,16,22,.9);color:#cfd5e3;font:13px system-ui;z-index:50}
+#dbg input{width:420px}#dbg span{font-variant-numeric:tabular-nums;min-width:6ch}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <radialGradient id="gGlow"><stop offset="0" style="stop-color:var(--glow)"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient>
+    <clipPath id="panelClip"><rect x="1190" y="236" width="640" height="420" rx="18"/></clipPath>
+  </defs></svg>
+  <div id="ghosts"><span>ε</span><span>y² = 2px</span><span>cos β</span><span>x² − y²</span><span>ε = 1</span></div>
+
+  <!-- один вид: слева конус и плоскость в пространстве, справа кривая в своей плоскости и шкала ε -->
+  <div id="vMain" class="view"><svg viewBox="0 0 1920 1080">
+    <circle id="cGlow" r="460" cx="640" cy="600" fill="url(#gGlow)"/>
+    <g id="cFill"></g>
+    <g id="cBack"></g>
+    <line id="cAxis" class="dash"/>
+    <polygon id="pQuad" class="f-b s-b" stroke-width="3" stroke-linejoin="round"/>
+    <line id="pTrace" class="s-b" stroke-width="2.5" stroke-dasharray="10 9"/>
+    <path id="kBack" fill="none" class="s-ink" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="cFront"></g>
+    <path id="kGlow" fill="none" stroke="var(--glow)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="kFront" fill="none" class="s-ink" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="hiPar"></g>
+    <g id="arcs"></g>
+    <g id="cLabels"></g>
+
+    <g id="panel">
+      <rect x="1190" y="236" width="640" height="420" rx="18" class="f-b s-b" fill-opacity=".06" stroke-opacity=".55" stroke-width="3"/>
+      <g clip-path="url(#panelClip)">
+        <g id="pnGuide"></g>
+        <path id="pnGlow" fill="none" stroke="var(--glow)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+        <path id="pnCurve" fill="none" class="s-ink" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </g>
+    <g id="names"></g>
+    <g id="read"></g>
+    <g id="scale"></g>
+  </svg></div>
+
+  <div id="vig"></div>
+  <div id="ui">
+    <div class="say tl" id="s1">Двойной конус и плоскость</div>
+    <div class="say tl" id="s2">Поперёк оси: окружность</div>
+    <div class="say tl" id="s3">Наклонили: эллипс</div>
+    <div class="say tl" id="s4">Вдоль образующей: парабола</div>
+    <div class="say tl" id="s5">Круче: гипербола, две ветви</div>
+    <div class="say tl" id="s6">Форму задаёт одно число ε</div>
+  </div>
+  <div id="fade"></div>
+  <div id="dbg"><button id="dPlay">Pause</button><input id="dScrub" type="range" min="0" max="1000" value="0"><span id="dClock">0.00s</span></div>
+</div>
+
+<script src="assets/vendor/gsap.min.js"></script>
+<script>
+/* ================= оформление: три палитры сайта =================
+   Роли цветов как в анимациях тем: кривая — ink (как парабола и эллипс в анимациях),
+   плоскость и её угол β — cb, бегунок ε и подсветка образующей — cc. */
+const TH = {
+  museum: {bg1:'#141516',bg2:'#272a2c',ink:'#ebe4d4',mute:'#a49d8e',ca:'#e6cf98',cb:'#8fb6d9',cc:'#e0866a',pos:'#a6cf8c',neg:'#e0866a',
+           grid:'rgba(201,164,92,.10)',axis:'rgba(201,164,92,.40)',glow:'rgba(201,164,92,.20)',ghost:'rgba(201,164,92,.05)',vig:'rgba(0,0,0,.55)',
+           tshadow:'0 4px 24px rgba(0,0,0,.6)','f-disp':"'Playfair Display Variable', Georgia, serif",'f-label':"'Literata Variable', Georgia, serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':500,'disp-ls':'0'},
+  depth:  {bg1:'#050608',bg2:'#0f1524',ink:'#e6ebf5',mute:'#8e97ab',ca:'#8db0ff',cb:'#5fe0e0',cc:'#ff8a6b',pos:'#b5f07a',neg:'#ff8a6b',
+           grid:'rgba(90,140,255,.10)',axis:'rgba(90,140,255,.46)',glow:'rgba(47,102,240,.30)',ghost:'rgba(90,140,255,.06)',vig:'rgba(0,0,0,.6)',
+           tshadow:'0 0 28px rgba(47,102,240,.35)','f-disp':"'Forum', Georgia, serif",'f-label':"'Golos Text Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'.01em'},
+  fog:    {bg1:'#08120f',bg2:'#16291f',ink:'#e3efe9',mute:'#95aba3',ca:'#8fe3c0',cb:'#9cc8ff',cc:'#f0a07a',pos:'#e8e08a',neg:'#f0a07a',
+           grid:'rgba(170,230,205,.09)',axis:'rgba(143,227,192,.38)',glow:'rgba(143,227,192,.17)',ghost:'rgba(170,230,205,.05)',vig:'rgba(0,0,0,.5)',
+           tshadow:'0 4px 24px rgba(0,0,0,.55)','f-disp':"'Literata Variable', Georgia, serif",'f-label':"'Manrope Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'0'}
+};
+const $ = s => document.querySelector(s), stage = $('#stage');
+let theme = '';
+function detectTheme() {
+  const p = new URLSearchParams(location.search).get('theme');
+  if (p && TH[p]) return p;
+  try { const d = parent !== window && parent.document.documentElement.dataset.theme; if (d && TH[d]) return d; } catch (e) { /* другой источник — без темы родителя */ }
+  try { const s = localStorage.getItem('vyshmat.theme'); if (s && TH[s]) return s; } catch (e) { /* хранилище недоступно */ }
+  return 'depth';
+}
+function applyTheme() {
+  const id = detectTheme(); if (id === theme) return; theme = id;
+  for (const [k, v] of Object.entries(TH[id])) stage.style.setProperty('--' + k, v);
+  document.documentElement.style.setProperty('--bg1', TH[id].bg1);
+}
+applyTheme(); setInterval(applyTheme, 500);   // тема сайта поменялась — ролик перекрашивается
+
+/* ================= основа ================= */
+const W = 1920, H = 1080, DUR = 36, NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const win = (t, a, b, fi = .4, fo = .4) => Math.min(smooth(ramp(t, a, a + fi)), 1 - smooth(ramp(t, b - fo, b)));
+const lerp = (a, b, u) => a + (b - a) * u;
+function fit() { const s = Math.min(innerWidth / W, innerHeight / H); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+function text(parent, cls, str, attrs = {}) { const e = S('text', { class: cls, ...attrs }, parent); e.textContent = str; return e; }
+const pts = arr => arr.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+const xy = q => q[0].toFixed(1) + ' ' + q[1].toFixed(1);
+const setLine = (el, p, q) => { el.setAttribute('x1', p[0]); el.setAttribute('y1', p[1]); el.setAttribute('x2', q[0]); el.setAttribute('y2', q[1]); };
+
+/* ================= геометрия: конус, плоскость, сечение =================
+   Конус: x² + y² = z²·tg²α, ось — Oz, вершина в начале координат, обе полости.
+   Плоскость проходит через точку оси C = (0, 0, H0) и содержит направления
+   u = (0, 1, 0) и v = (sin β, 0, cos β); β — угол между плоскостью и осью.
+   Сечение: каждая образующая z·(k cos θ, k sin θ, 1) пересекается с плоскостью,
+   z = −H0·sin β / (k cos θ cos β − sin β); точки с |z| ≤ Zmax соединяются по θ. */
+const DEG = Math.PI / 180, ALPHA = 30 * DEG, K = Math.tan(ALPHA), H0 = 1;
+const ZC = 2.2, ZPL = 2.2, XW = 1.8, UW = 1.8;   // высота полости, пределы рисуемого куска плоскости
+const ecc = beta => Math.cos(beta) / Math.cos(ALPHA);
+
+function section(beta, Zmax, N) {
+  const sb = Math.sin(beta), cb = Math.cos(beta);
+  const zAt = th => -H0 * sb / (K * Math.cos(th) * cb - sb);
+  const g = th => { const z = zAt(th); return isFinite(z) ? Zmax - Math.abs(z) : -1; };
+  const mk = th => { let z = zAt(th); if (!(Math.abs(z) <= Zmax)) z = Math.sign(z) * Zmax; const P = [z * K * Math.cos(th), z * K * Math.sin(th), z];
+    return { th, z, P, t: P[0] * sb + (P[2] - H0) * cb, s: P[1] }; };
+  // край куска кривой: где образующая выходит за высоту конуса (делением отрезка пополам)
+  const edge = (a, b) => { const ga = g(a) >= 0; for (let k = 0; k < 44; k++) { const m = (a + b) / 2; if ((g(m) >= 0) === ga) a = m; else b = m; } return mk(ga ? a : b); };
+  const runs = []; let cur = null, prevTh = 0;
+  for (let i = 0; i <= N; i++) {
+    const th = 2 * Math.PI * i / N, inside = g(th) >= 0;
+    if (inside) { if (!cur) { cur = { pts: [], s0: i }; if (i > 0) cur.pts.push(edge(th, prevTh)); } cur.pts.push(mk(th)); }
+    else if (cur) { cur.pts.push(edge(prevTh, th)); cur.s1 = i; runs.push(cur); cur = null; }
+    prevTh = th;
+  }
+  if (cur) { cur.s1 = N + 1; runs.push(cur); }
+  // кусок через θ = 0 разрезан началом счёта — склеиваем
+  if (runs.length >= 2 && runs[0].s0 === 0 && runs[runs.length - 1].s1 === N + 1) { const f = runs.shift(); runs[runs.length - 1].pts = runs[runs.length - 1].pts.concat(f.pts.slice(1)); }
+  return runs.map(r => r.pts);
+}
+
+/* ================= проекция: камера сверху-сбоку, медленный поворот вокруг оси ================= */
+const VX = 640, VY = 628, SC = 140, PHI = .40;
+let PSI = 0;
+function proj(p) {
+  const c = Math.cos(PSI), s = Math.sin(PSI), X = p[0] * c - p[1] * s, D = p[0] * s + p[1] * c;
+  return [VX + SC * X, VY - SC * (p[2] * Math.cos(PHI) + D * Math.sin(PHI)), D * Math.cos(PHI) - p[2] * Math.sin(PHI)];
+}
+const dirDepth = v => (v[0] * Math.sin(PSI) + v[1] * Math.cos(PSI)) * Math.cos(PHI) - v[2] * Math.sin(PHI);   // < 0 — смотрит на зрителя
+const normalAt = (th, z) => { const g = Math.sign(z) || 1; return [g * Math.cos(th), g * Math.sin(th), -g * K]; };   // наружная нормаль конуса
+
+/* выпуклая оболочка — заливка полости */
+function hull(P) {
+  const a = P.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]), cr = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of a) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of a.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+
+/* ================= элементы сцены ================= */
+const NG = 16, NR = 96;
+const fills = [0, 1].map(() => S('polygon', { class: 'f-mute' }, $('#cFill')));
+const gens = [];   // образующие: по одной линии на каждую полость
+for (let j = 0; j < NG; j++) for (const sg of [1, -1]) gens.push({ th: 2 * Math.PI * j / NG, sg, el: S('line', { class: 's-mute', 'stroke-width': 2 }) });
+const rimBack = S('path', { fill: 'none', class: 's-mute', 'stroke-width': 2.5, 'stroke-dasharray': '6 8' }, $('#cBack'));
+const rimFront = S('path', { fill: 'none', class: 's-mute', 'stroke-width': 3.5 }, $('#cFront'));
+const sil = [0, 1].map(() => S('line', { class: 's-mute', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, $('#cFront')));
+const vDot = S('circle', { r: 7, class: 'f-mute' }, $('#cFront'));
+const cDot = S('circle', { r: 8, class: 'f-b' }, $('#cLabels'));
+
+const arcA = S('polyline', { fill: 'none', class: 's-ink', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, $('#arcs'));
+const arcB = S('polyline', { fill: 'none', class: 's-b', 'stroke-width': 4, 'stroke-linecap': 'round' }, $('#arcs'));
+const genA = S('line', { class: 's-ink', 'stroke-width': 2.5, 'stroke-dasharray': '4 7', 'stroke-linecap': 'round' }, $('#arcs'));
+const lAl = text($('#cLabels'), 'vlab f-ink', 'α', { 'text-anchor': 'middle' }), lBe = text($('#cLabels'), 'vlab f-b', 'β', { 'text-anchor': 'middle' });
+
+/* подсветка: образующая и параллельная ей прямая плоскости (сцена параболы) */
+const hiGen = S('line', { class: 's-c', 'stroke-width': 5, 'stroke-dasharray': '16 10', 'stroke-linecap': 'round' }, $('#hiPar'));
+const hiPl = S('line', { class: 's-c', 'stroke-width': 5, 'stroke-dasharray': '16 10', 'stroke-linecap': 'round' }, $('#hiPar'));
+
+/* панель: кривая в своей плоскости (плоскость видна прямо), начало — точка C */
+const PX0 = 1510, PY0 = 362, PS = 100;
+const panelPt = p => [PX0 + p.s * PS, PY0 - p.t * PS];
+S('line', { x1: 1190, x2: 1830, y1: PY0, y2: PY0, class: 'gl' }, $('#pnGuide'));
+S('line', { x1: PX0, x2: PX0, y1: 236, y2: 656, class: 'gl' }, $('#pnGuide'));
+S('circle', { cx: PX0, cy: PY0, r: 7, class: 'f-b' }, $('#pnGuide'));
+
+/* название кривой под панелью: четыре подписи, видна та, в чью область попало ε */
+const NAMES = ['окружность', 'эллипс', 'парабола', 'гипербола'];
+const nameEls = NAMES.map(n => text($('#names'), 'wlab', n, { x: 1510, y: 730, 'text-anchor': 'middle', 'font-size': 58 }));
+function member(e) {
+  return [1 - smooth(ramp(e, .01, .06)),
+          smooth(ramp(e, .01, .06)) * (1 - smooth(ramp(e, .93, .985))),
+          1 - smooth(ramp(Math.abs(e - 1), .005, .03)),
+          smooth(ramp(e, 1.015, 1.045))];
+}
+
+/* табло: углы и ε, числа считаются из того же β, что рисует плоскость */
+const R = $('#read');
+const rAng = S('text', { class: 'sub', x: 1510, y: 806, 'text-anchor': 'middle' }, R);
+const tA1 = S('tspan', { class: 'f-ink it' }, rAng); tA1.textContent = 'α';
+const tA2 = S('tspan', { class: 'f-ink' }, rAng);
+const tB1 = S('tspan', { class: 'f-b it', dx: 40 }, rAng); tB1.textContent = 'β';
+const tB2 = S('tspan', { class: 'f-b' }, rAng);
+const rEps = S('text', { class: 'num', x: 1510, y: 880, 'text-anchor': 'middle', 'font-size': 54 }, R);
+const tE1 = S('tspan', { class: 'f-c it' }, rEps); tE1.textContent = 'ε';
+const tE2 = S('tspan', { class: 'f-ink' }, rEps);
+const tE3 = S('tspan', { class: 'f-c' }, rEps);
+
+/* шкала ε: точка 0, промежуток (0; 1), точка 1, луч ε > 1 */
+const EX = e => 1214 + e * 370, EY = 950, EMAX = 1.6;
+const G = $('#scale');
+const zSeg = S('line', { x1: EX(0), x2: EX(1), y1: EY, y2: EY, 'stroke-width': 6, 'stroke-linecap': 'round' }, G);
+const zRay = S('line', { x1: EX(1), x2: EX(EMAX) - 6, y1: EY, y2: EY, 'stroke-width': 6, 'stroke-linecap': 'round' }, G);
+const zRayHead = S('polygon', { points: pts([[EX(EMAX) + 14, EY], [EX(EMAX) - 8, EY - 12], [EX(EMAX) - 8, EY + 12]]) }, G);
+const zP0 = S('circle', { cx: EX(0), cy: EY, r: 10 }, G), zP1 = S('circle', { cx: EX(1), cy: EY, r: 10 }, G);
+const zLab = [text(G, 'sub', '0', { x: EX(0), y: EY + 62, 'text-anchor': 'middle', 'font-size': 42 }),
+              text(G, 'sub', '0 < ε < 1', { x: EX(.5), y: EY + 62, 'text-anchor': 'middle', 'font-size': 42 }),
+              text(G, 'sub', '1', { x: EX(1), y: EY + 62, 'text-anchor': 'middle', 'font-size': 42 }),
+              text(G, 'sub', 'ε > 1', { x: EX(1.31), y: EY + 62, 'text-anchor': 'middle', 'font-size': 42 })];
+const runGlow = S('circle', { r: 34, fill: 'url(#gGlow)' }, G);
+const runner = S('circle', { r: 15, class: 'f-c', stroke: 'var(--bg1)', 'stroke-width': 4 }, G);
+
+/* ================= сценарий: угол β по времени =================
+   90° — окружность, 60° — эллипс, 30° = α — парабола, 15° — гипербола, потом обратно. */
+const BK = [[0, 90], [8.4, 90], [10.4, 60], [14.6, 60], [16.8, 30], [21.4, 30], [23.6, 15], [29.0, 15],
+            [30.0, 30], [30.6, 30], [31.6, 60], [32.2, 60], [33.2, 90], [DUR, 90]];
+function betaAt(t) {
+  let i = 0; while (i < BK.length - 1 && t > BK[i + 1][0]) i++;
+  const a = BK[i], b = BK[Math.min(i + 1, BK.length - 1)], u = b === a ? 0 : smooth(ramp(t, a[0], b[0]));
+  return lerp(a[1], b[1], u) * DEG;
+}
+/* ε для табло: ровно 0 и ровно 1 пишем без запятой и со знаком «=», остальное — две цифры после запятой и «≈» */
+function epsStr(e) {
+  const r = Math.round(e * 100) / 100;
+  if (Math.abs(e - Math.round(e)) < 1e-9) return ' = ' + Math.round(e);
+  return ' ≈ ' + r.toFixed(2).replace('.', ',');
+}
+
+function curvePath(runs, frac, map) {
+  let d = '';
+  for (const r of runs) { const n = Math.round(r.length * frac); for (let i = 0; i < n; i++) d += (i ? 'L' : 'M') + xy(map(r[i])); }
+  return d;
+}
+
+function renderMain(t) {
+  PSI = 2.32 + .2 * Math.sin(2 * Math.PI * t / DUR);   // медленный поворот, к концу возвращается к началу
+  const beta = betaAt(t), e = ecc(beta), sb = Math.sin(beta), cb = Math.cos(beta);
+  const grow = smooth(ramp(t, .3, 1.9)), rimOp = smooth(ramp(t, 1.0, 2.0));
+
+  // конус: заливки полостей, образующие, ободы, очерк
+  [1, -1].forEach((sg, i) => {
+    const P = [proj([0, 0, 0])];
+    for (let k = 0; k < 48; k++) { const th = 2 * Math.PI * k / 48; P.push(proj([K * ZC * grow * Math.cos(th), K * ZC * grow * Math.sin(th), sg * ZC * grow])); }
+    fills[i].setAttribute('points', pts(hull(P))); fills[i].setAttribute('fill-opacity', .07 * grow);
+  });
+  const O = proj([0, 0, 0]);
+  for (const g of gens) {
+    const front = dirDepth(normalAt(g.th, g.sg)) < 0;
+    const q = proj([g.sg * K * ZC * grow * Math.cos(g.th), g.sg * K * ZC * grow * Math.sin(g.th), g.sg * ZC * grow]);
+    (front ? $('#cFront') : $('#cBack')).appendChild(g.el);
+    setLine(g.el, O, q); g.el.setAttribute('opacity', (front ? .34 : .16) * grow);
+  }
+  let rf = '', rb = '';
+  for (const sg of [1, -1]) {
+    let prev = null;
+    for (let k = 0; k <= NR; k++) {
+      const th = 2 * Math.PI * k / NR, q = proj([K * ZC * Math.cos(th), K * ZC * Math.sin(th), sg * ZC]), f = dirDepth(normalAt(th, sg)) < 0;
+      if (prev === null || f !== prev.f) { const st = prev ? prev.q : q; if (f) rf += 'M' + xy(st); else rb += 'M' + xy(st); }
+      if (f) rf += 'L' + xy(q); else rb += 'L' + xy(q);
+      prev = { f, q };
+    }
+  }
+  rimFront.setAttribute('d', rf); rimBack.setAttribute('d', rb); rimFront.setAttribute('opacity', .8 * rimOp); rimBack.setAttribute('opacity', .45 * rimOp);
+  // очерк конуса: образующие, на которых нормаль перпендикулярна взгляду
+  const a0 = Math.asin(clamp(-K * Math.tan(PHI), -1, 1));
+  [a0 - PSI, Math.PI - a0 - PSI].forEach((th, i) => {
+    setLine(sil[i], proj([-K * ZC * grow * Math.cos(th), -K * ZC * grow * Math.sin(th), -ZC * grow]), proj([K * ZC * grow * Math.cos(th), K * ZC * grow * Math.sin(th), ZC * grow]));
+    sil[i].setAttribute('opacity', .85 * grow);
+  });
+  vDot.setAttribute('cx', O[0]); vDot.setAttribute('cy', O[1]); vDot.setAttribute('opacity', grow);
+  setLine($('#cAxis'), proj([0, 0, -ZC - .35]), proj([0, 0, ZC + .35])); $('#cAxis').setAttribute('opacity', .8 * rimOp);
+  const glowC = proj([0, 0, .4]); $('#cGlow').setAttribute('cx', glowC[0]); $('#cGlow').setAttribute('cy', glowC[1]);
+
+  // плоскость: кусок с |x| ≤ XW и |z| ≤ ZPL, середина — точка C на оси
+  const pOp = smooth(ramp(t, 2.4, 3.4));
+  let t0 = -1e9, t1 = 1e9;
+  if (sb > 1e-9) { t0 = Math.max(t0, -XW / sb); t1 = Math.min(t1, XW / sb); }
+  if (cb > 1e-9) { t0 = Math.max(t0, (-ZPL - H0) / cb); t1 = Math.min(t1, (ZPL - H0) / cb); }
+  const PL = (tt, ss) => proj([tt * sb, ss, H0 + tt * cb]);
+  $('#pQuad').setAttribute('points', pts([PL(t0, -UW), PL(t1, -UW), PL(t1, UW), PL(t0, UW)]));
+  $('#pQuad').setAttribute('fill-opacity', .13 * pOp); $('#pQuad').setAttribute('stroke-opacity', .7 * pOp);
+  setLine($('#pTrace'), PL(t0, 0), PL(t1, 0)); $('#pTrace').setAttribute('opacity', .75 * pOp);
+  const C = proj([0, 0, H0]); cDot.setAttribute('cx', C[0]); cDot.setAttribute('cy', C[1]); cDot.setAttribute('opacity', pOp);
+
+  // углы: α — между осью и образующей (на нижней полости, там свободно), β — между осью и плоскостью в точке C
+  // dz = 1 — дуга от оси вверх, dz = −1 — вниз; угол откладывается в сторону +x
+  const arcPts = (c, r, to, dz) => { const L = []; for (let k = 0; k <= 24; k++) { const gm = to * k / 24; L.push(proj([c[0] + r * Math.sin(gm), 0, c[2] + dz * r * Math.cos(gm)])); } return L; };
+  // подпись на биссектрисе угла, но на экране не ближе minPx к вершине угла
+  const labAt = (c, r, gm, dz, minPx) => { const o = proj(c), p = proj([c[0] + r * Math.sin(gm), 0, c[2] + dz * r * Math.cos(gm)]);
+    const dx = p[0] - o[0], dy = p[1] - o[1], L = Math.hypot(dx, dy) || 1, k = Math.max(1, minPx / L); return [o[0] + dx * k, o[1] + dy * k]; };
+  const aOp = smooth(ramp(t, 1.6, 2.4)), bOp = pOp;
+  arcA.setAttribute('points', pts(arcPts([0, 0, 0], 1.0, ALPHA, -1))); arcA.setAttribute('opacity', aOp);
+  setLine(genA, O, proj([K * ZC * grow, 0, -ZC * grow])); genA.setAttribute('opacity', .7 * aOp);
+  arcB.setAttribute('points', pts(arcPts([0, 0, H0], .72, beta, 1))); arcB.setAttribute('opacity', bOp);
+  const la = labAt([0, 0, 0], 1.2, ALPHA * 1.55, -1, 0);   // чуть снаружи угла: внутри ходит нижняя ветвь гиперболы
+  lAl.setAttribute('x', la[0]); lAl.setAttribute('y', la[1] + 20); lAl.setAttribute('opacity', aOp);
+  const lb = labAt([0, 0, H0], 1.0, beta / 2, 1, 120);
+  lBe.setAttribute('x', lb[0]); lBe.setAttribute('y', lb[1] + 22); lBe.setAttribute('opacity', bOp);
+
+  // сечение в пространстве: передняя часть ярче, часть за конусом тусклее
+  const draw = smooth(ramp(t, 4.0, 5.4)), kOp = smooth(ramp(t, 3.9, 4.2));
+  const runs = section(beta, ZC, 1440);
+  let kf = '', kb = '';
+  for (const r of runs) {
+    const n = Math.round(r.length * draw); let prev = null;
+    for (let i = 0; i < n; i++) {
+      const p = r[i], q = proj(p.P), f = dirDepth(normalAt(p.th, p.z)) < 0;
+      if (prev === null || f !== prev.f) { const st = prev ? prev.q : q; if (f) kf += 'M' + xy(st); else kb += 'M' + xy(st); }
+      if (f) kf += 'L' + xy(q); else kb += 'L' + xy(q);
+      prev = { f, q };
+    }
+  }
+  $('#kFront').setAttribute('d', kf); $('#kGlow').setAttribute('d', kf); $('#kBack').setAttribute('d', kb);
+  $('#kFront').setAttribute('opacity', kOp); $('#kGlow').setAttribute('opacity', kOp); $("#kBack").setAttribute("opacity", .6 * kOp);
+
+  // парабола: плоскость параллельна образующей (та, что от вершины вправо вверх)
+  const hOp = win(t, 17.0, 21.3, .5, .4);
+  setLine(hiGen, O, proj([K * ZC, 0, ZC]));
+  const zV = -H0 * sb / (-K * cb - sb), tV = (zV - H0) / (cb || 1), tTop = (ZC - H0) / (cb || 1);   // вершина сечения на образующей θ = π
+  setLine(hiPl, PL(tV, 0), PL(tTop, 0));
+  hiGen.setAttribute('opacity', hOp); hiPl.setAttribute('opacity', hOp);
+
+  // панель: та же кривая в координатах плоскости (t вдоль v, s вдоль u), конус для неё длиннее
+  const pnOp = smooth(ramp(t, 3.8, 4.6));
+  $('#panel').setAttribute('opacity', pnOp);
+  const pd = curvePath(section(beta, 12, 2880), draw, panelPt);
+  $('#pnCurve').setAttribute('d', pd); $('#pnGlow').setAttribute('d', pd);
+
+  // название кривой и шкала
+  const m = member(e);
+  nameEls.forEach((el, i) => el.setAttribute('opacity', m[i] * smooth(ramp(t, 5.0, 5.6))));
+  const rOp = smooth(ramp(t, 4.4, 5.0));
+  tA2.textContent = ' = 30°'; tB2.textContent = ' = ' + Math.round(beta / DEG) + '°';
+  tE2.textContent = ' = cos β / cos α'; tE3.textContent = epsStr(e);
+  rAng.setAttribute('opacity', rOp); rEps.setAttribute('opacity', rOp);
+  G.setAttribute('opacity', rOp);
+  const act = (el, k, attr) => el.style[attr] = m[k] > .5 ? 'var(--ink)' : 'var(--mute)';
+  act(zP0, 0, 'fill'); act(zSeg, 1, 'stroke'); act(zP1, 2, 'fill'); act(zRay, 3, 'stroke'); act(zRayHead, 3, 'fill');
+  zSeg.setAttribute('opacity', m[1] > .5 ? 1 : .5); zRay.setAttribute('opacity', m[3] > .5 ? 1 : .5); zRayHead.setAttribute('opacity', m[3] > .5 ? 1 : .5);
+  zLab.forEach((el, i) => el.style.fill = m[i] > .5 ? 'var(--ink)' : 'var(--mute)');
+  const rx = EX(clamp(e, 0, EMAX));
+  runner.setAttribute('cx', rx); runner.setAttribute('cy', EY); runGlow.setAttribute('cx', rx); runGlow.setAttribute('cy', EY);
+}
+
+/* призрачные знаки: медленный дрейф (функция времени), без случайности */
+const GH = [...document.querySelectorAll('#ghosts span')];
+const GP = [[1280, 40, .11, 0], [60, 600, .09, 1.7], [1400, 780, .13, 3.1], [620, 300, .07, 4.4], [1180, 420, .1, 5.6]];
+function renderGhosts(t) {
+  GH.forEach((el, i) => { const [x, y, f, ph] = GP[i];
+    el.style.transform = `translate(${(x + 46 * Math.sin(f * t + ph)).toFixed(1)}px, ${(y + 22 * Math.cos(f * .8 * t + ph)).toFixed(1)}px)`; });
+}
+
+/* ================= шкала времени: большие фразы ================= */
+const tl = gsap.timeline({ paused: true });
+/* вход с размытием по направлению движения; выход быстрее входа */
+function say(sel, tIn, tOut, from = 'left') {
+  const dx = from === 'left' ? -90 : from === 'right' ? 90 : 0, dy = from === 'up' ? -60 : from === 'down' ? 60 : 0;
+  tl.fromTo(sel, { opacity: 0, x: dx, y: dy, filter: 'blur(16px)' }, { opacity: 1, x: 0, y: 0, filter: 'blur(0px)', duration: .8, ease: 'power4.out', immediateRender: false }, tIn);
+  tl.to(sel, { opacity: 0, y: -40, filter: 'blur(12px)', duration: .4, ease: 'power2.in' }, tOut);
+}
+say('#s1', .5, 3.9, 'left');
+say('#s2', 4.4, 8.3, 'down');
+say('#s3', 9.2, 14.2, 'left');
+say('#s4', 16.3, 21.0, 'down');
+say('#s5', 22.2, 28.6, 'left');
+say('#s6', 29.4, 34.8, 'up');
+tl.to({}, { duration: .01 }, DUR);
+
+function render() {
+  const t = tl.time();
+  renderMain(t); renderGhosts(t);
+  $('#fade').style.opacity = Math.max(1 - smooth(ramp(t, 0, .5)), smooth(ramp(t, 35.4, 36))).toFixed(3);
+}
+gsap.ticker.add(render);
+
+/* ================= управление: автозапуск и повтор, без плеера =================
+   Пауза бывает по трём причинам: зритель нажал «Пауза» (кнопка под роликом на сайте или пробел),
+   ролик ушёл с экрана (зачем крутить невидимое) или в системе включено «уменьшить движение» —
+   тогда ролик сам не запускается и показывает итоговый кадр с гиперболой. */
+const q = new URLSearchParams(location.search);
+const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const REST_FRAME = 26.5;
+let userPaused = REDUCE || q.has('clean'), onScreen = true, started = false;
+function postState() { if (parent !== window) parent.postMessage({ vyshmat: 'video-state', paused: userPaused }, '*'); }
+function sync() {
+  if (!started) return;
+  const run = !userPaused && onScreen;
+  if (run && tl.paused()) tl.play(); else if (!run && !tl.paused()) tl.pause();
+}
+let atRest = false;                          // стоим на итоговом кадре из-за «уменьшить движение»
+function toggle() { userPaused = !userPaused; if (!userPaused && atRest) { atRest = false; tl.time(0); } sync(); postState(); }
+function start() { tl.play(0); }
+tl.eventCallback('onComplete', () => { if (!userPaused && onScreen) start(); });
+window.OPENER = { W, H, DURATION: DUR, tl, ready: false, seek(t) { tl.pause(t, false); render(); }, play: start, seekFrame(t) { this.seek(t); return Promise.resolve(); } };
+addEventListener('keydown', e => {
+  if (/^[rR]$/.test(e.key)) { userPaused = false; start(); postState(); }
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+});
+addEventListener('message', e => { const d = e.data; if (e.source === parent && d && d.vyshmat === 'video' && d.cmd === 'toggle') toggle(); });
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; sync(); }).observe(stage);
+if (q.has('debug')) {
+  const dbg = $('#dbg'); dbg.style.display = 'flex'; const sc = $('#dScrub'), ck = $('#dClock'); let drag = false;
+  gsap.ticker.add(() => { if (!drag) sc.value = String(tl.time() / DUR * 1000); ck.textContent = tl.time().toFixed(2) + 's'; $('#dPlay').textContent = tl.paused() ? 'Play' : 'Pause'; });
+  sc.addEventListener('pointerdown', () => { drag = true; tl.pause(); }); addEventListener('pointerup', () => drag = false);
+  sc.addEventListener('input', () => { tl.pause(); tl.time(sc.value / 1000 * DUR); }); $('#dPlay').onclick = () => tl.paused() ? tl.play() : tl.pause();
+}
+document.fonts.ready.then(() => {
+  started = true;
+  if (REDUCE && !q.has("clean")) { window.OPENER.seek(REST_FRAME); atRest = true; } else render();
+  window.OPENER.ready = true;
+  if (!userPaused) start();
+  postState();
+});
+</script>
+</body>
+</html>

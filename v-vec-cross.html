@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="ru">
+<!-- Made with the Bang Motion skill by Bang Tutorial (https://youtube.com/bangtutorial) - MIT -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ролик: векторное произведение — площадь и правая рука</title>
+<!--
+  Ролик к теме «Векторное произведение» (вопрос 10). 34 с, 16:9, без звука.
+  Главная мысль: [a, b] перпендикулярен a и b, его длина равна площади параллелограмма на них
+  (|a|·|b|·sin φ), направление задаёт правая тройка. Перестановка множителей переворачивает
+  вектор вниз ([b, a] = −[a, b]), у коллинеарных векторов произведение нулевое.
+  Обозначение [a, b], как на сайте (в книгах ещё пишут a × b).
+  Система координат правая: x, y лежат на полу, z смотрит вверх.
+  Всё, что видно в кадре, считается из времени шкалы tl.time() (никаких Date.now / Math.random),
+  поэтому кадр всегда один и тот же: можно листать (?debug=1) и снимать покадрово (?clean=1).
+  Цвета и шрифты берутся из оформления сайта: ?theme=..., тема страницы-родителя (iframe) или сохранённая тема.
+-->
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg1,#141516)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;color:var(--ink);font-family:var(--f-label);
+  background:radial-gradient(120% 95% at 28% 100%,var(--bg2),var(--bg1) 70%)}
+#stage svg{position:absolute;inset:0;width:1920px;height:1080px;overflow:visible}
+.view{position:absolute;inset:0}
+.view.off{visibility:hidden}
+/* призрачные знаки на заднем плане: медленно плывут, под текстом почти не видны */
+#ghosts{position:absolute;inset:0;pointer-events:none}
+#ghosts span{position:absolute;left:0;top:0;font-family:var(--f-disp);font-size:280px;line-height:1;color:var(--ghost);white-space:nowrap}
+/* цвета через классы: переменные темы работают и в SVG */
+.f-a{fill:var(--ca)}.f-b{fill:var(--cb)}.f-c{fill:var(--cc)}.f-pos{fill:var(--pos)}.f-neg{fill:var(--neg)}.f-ink{fill:var(--ink)}.f-mute{fill:var(--mute)}
+.s-a{stroke:var(--ca)}.s-b{stroke:var(--cb)}.s-c{stroke:var(--cc)}.s-pos{stroke:var(--pos)}.s-neg{stroke:var(--neg)}.s-ink{stroke:var(--ink)}.s-mute{stroke:var(--mute)}
+.gl{stroke:var(--grid);stroke-width:2}.ax{stroke:var(--axis);stroke-width:3}
+.vlab{font-family:var(--f-math);font-style:italic;font-weight:700;font-size:60px;paint-order:stroke;stroke:var(--bg1);stroke-width:10px;stroke-linejoin:round}
+.alab{font-family:var(--f-math);font-style:italic;font-size:44px;fill:var(--mute);paint-order:stroke;stroke:var(--bg1);stroke-width:8px;stroke-linejoin:round}
+.wlab{font-family:var(--f-label);font-size:44px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--bg1);stroke-width:12px;stroke-linejoin:round}
+.num{font-family:var(--f-math);font-size:60px;font-weight:500;font-variant-numeric:tabular-nums}
+.sub{font-family:var(--f-math);font-size:48px;font-weight:500;fill:var(--mute);font-variant-numeric:tabular-nums}
+.dash{fill:none;stroke:var(--mute);stroke-width:3;stroke-dasharray:14 12}
+/* большая фраза: один уровень текста, плюс подписи внутри мира */
+.say{position:absolute;font-family:var(--f-disp);font-weight:var(--disp-w);font-size:96px;line-height:1.05;letter-spacing:var(--disp-ls);
+  color:var(--ink);text-shadow:var(--tshadow);white-space:nowrap;opacity:0}
+.tl{left:120px;top:88px}.bl{left:120px;bottom:78px}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(95% 95% at 50% 50%,transparent 60%,var(--vig))}
+#fade{position:absolute;inset:0;pointer-events:none;background:var(--bg1);opacity:0}
+#dbg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;gap:12px;align-items:center;padding:10px 16px;border-radius:14px;
+  background:rgba(14,16,22,.9);color:#cfd5e3;font:13px system-ui;z-index:50}
+#dbg input{width:420px}#dbg span{font-variant-numeric:tabular-nums;min-width:6ch}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <radialGradient id="gGlow"><stop offset="0" style="stop-color:var(--glow)"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient>
+  </defs></svg>
+  <div id="ghosts"><span>[a, b]</span><span>×</span><span>⊥</span><span>sin φ</span><span>i j k</span></div>
+
+  <!-- один вид: пространство в наклонной проекции, медленный поворот вокруг оси z -->
+  <div id="v3" class="view"><svg viewBox="0 0 1920 1080">
+    <circle id="xGlow" r="470" fill="url(#gGlow)"/>
+    <g id="xDown"></g>      <!-- вектор, смотрящий вниз, рисуется под полом -->
+    <g id="xFloor"></g>
+    <g id="xAxes"></g>
+    <polygon id="xPar" class="f-pos s-pos" stroke-width="3" stroke-linejoin="round"/>
+    <g id="xArc"></g>
+    <g id="xRight"></g>
+    <g id="xVecs"></g>
+    <line id="xGhostC" class="dash"/>
+    <g id="xUp"></g>
+    <g id="xTicks"></g>
+    <g id="xLabels"></g>
+    <g id="xRead"></g>
+  </svg></div>
+
+  <div id="vig"></div>
+  <div id="ui">
+    <div class="say tl" id="s1">Два вектора в пространстве</div>
+    <div class="say bl" id="s2">На них строим параллелограмм</div>
+    <div class="say tl" id="s3">Длина [a, b] равна площади</div>
+    <div class="say tl" id="s4">С конца [a, b]: против часовой</div>
+    <div class="say bl" id="s5">Переставили: вектор вниз</div>
+    <div class="say tl" id="s6">На одной прямой: ноль</div>
+  </div>
+  <div id="fade"></div>
+  <div id="dbg"><button id="dPlay">Pause</button><input id="dScrub" type="range" min="0" max="1000" value="0"><span id="dClock">0.00s</span></div>
+</div>
+
+<script src="assets/vendor/gsap.min.js"></script>
+<script>
+/* ================= оформление: три палитры сайта =================
+   ca, cb — векторы a и b (как в анимации на странице темы), pos — параллелограмм и [a, b],
+   neg — поворот по часовой (после перестановки множителей). */
+const TH = {
+  museum: {bg1:'#141516',bg2:'#272a2c',ink:'#ebe4d4',mute:'#a49d8e',ca:'#e6cf98',cb:'#8fb6d9',cc:'#e0866a',pos:'#a6cf8c',neg:'#e0866a',
+           grid:'rgba(201,164,92,.10)',axis:'rgba(201,164,92,.40)',glow:'rgba(201,164,92,.20)',ghost:'rgba(201,164,92,.05)',vig:'rgba(0,0,0,.55)',
+           tshadow:'0 4px 24px rgba(0,0,0,.6)','f-disp':"'Playfair Display Variable', Georgia, serif",'f-label':"'Literata Variable', Georgia, serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':500,'disp-ls':'0'},
+  depth:  {bg1:'#050608',bg2:'#0f1524',ink:'#e6ebf5',mute:'#8e97ab',ca:'#8db0ff',cb:'#5fe0e0',cc:'#ff8a6b',pos:'#b5f07a',neg:'#ff8a6b',
+           grid:'rgba(90,140,255,.10)',axis:'rgba(90,140,255,.46)',glow:'rgba(47,102,240,.30)',ghost:'rgba(90,140,255,.06)',vig:'rgba(0,0,0,.6)',
+           tshadow:'0 0 28px rgba(47,102,240,.35)','f-disp':"'Forum', Georgia, serif",'f-label':"'Golos Text Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'.01em'},
+  fog:    {bg1:'#08120f',bg2:'#16291f',ink:'#e3efe9',mute:'#95aba3',ca:'#8fe3c0',cb:'#9cc8ff',cc:'#f0a07a',pos:'#e8e08a',neg:'#f0a07a',
+           grid:'rgba(170,230,205,.09)',axis:'rgba(143,227,192,.38)',glow:'rgba(143,227,192,.17)',ghost:'rgba(170,230,205,.05)',vig:'rgba(0,0,0,.5)',
+           tshadow:'0 4px 24px rgba(0,0,0,.55)','f-disp':"'Literata Variable', Georgia, serif",'f-label':"'Manrope Variable', system-ui, sans-serif",
+           'f-math':"'Literata Variable', Georgia, serif",'disp-w':400,'disp-ls':'0'}
+};
+const $ = s => document.querySelector(s), stage = $('#stage');
+let theme = '';
+function detectTheme() {
+  const p = new URLSearchParams(location.search).get('theme');
+  if (p && TH[p]) return p;
+  try { const d = parent !== window && parent.document.documentElement.dataset.theme; if (d && TH[d]) return d; } catch (e) { /* другой источник — без темы родителя */ }
+  try { const s = localStorage.getItem('vyshmat.theme'); if (s && TH[s]) return s; } catch (e) { /* хранилище недоступно */ }
+  return 'depth';
+}
+function applyTheme() {
+  const id = detectTheme(); if (id === theme) return; theme = id;
+  for (const [k, v] of Object.entries(TH[id])) stage.style.setProperty('--' + k, v);
+  document.documentElement.style.setProperty('--bg1', TH[id].bg1);
+}
+applyTheme(); setInterval(applyTheme, 500);   // тема сайта поменялась — ролик перекрашивается
+
+/* ================= основа ================= */
+const W = 1920, H = 1080, DUR = 34, NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const ramp = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const win = (t, a, b, fi = .4, fo = .4) => Math.min(smooth(ramp(t, a, a + fi)), 1 - smooth(ramp(t, b - fo, b)));
+const lerp = (a, b, u) => a + (b - a) * u;
+function fit() { const s = Math.min(innerWidth / W, innerHeight / H); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+
+/* число для табло: целое без запятой, дробное с одной цифрой, минус настоящий */
+function fmt(v) {
+  const r = Math.round(v * 10) / 10, m = Math.abs(r);
+  return (r < 0 ? '−' : '') + (m % 1 === 0 ? m.toFixed(0) : m.toFixed(1).replace('.', ','));
+}
+const pts = arr => arr.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+
+/* векторы в пространстве */
+const vadd = (p, q) => [p[0] + q[0], p[1] + q[1], p[2] + q[2]], vmul = (p, k) => [p[0] * k, p[1] * k, p[2] * k];
+const vdot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], vlen = p => Math.hypot(p[0], p[1], p[2]);
+const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+
+function arrow(parent, cls, w = 7) {
+  const g = S('g', {}, parent);
+  const ln = S('line', { class: cls, 'stroke-width': w, 'stroke-linecap': 'round' }, g);
+  const hd = S('polygon', { class: cls.replace('s-', 'f-') }, g);
+  return {
+    set(p1, p2, op = 1) {
+      const dx = p2[0] - p1[0], dy = p2[1] - p1[1], L = Math.hypot(dx, dy);
+      g.setAttribute('opacity', L < 3 ? 0 : op);
+      if (L < 3) return;
+      const ux = dx / L, uy = dy / L, hl = Math.min(32, L * .45), hw = hl * .56;
+      const bx = p2[0] - ux * hl, by = p2[1] - uy * hl;
+      ln.setAttribute('x1', p1[0]); ln.setAttribute('y1', p1[1]); ln.setAttribute('x2', bx + ux * 2); ln.setAttribute('y2', by + uy * 2);
+      hd.setAttribute('points', pts([p2, [bx - uy * hw, by + ux * hw], [bx + uy * hw, by - ux * hw]]));
+    }
+  };
+}
+function text(parent, cls, str, attrs = {}) { const e = S('text', { class: cls, ...attrs }, parent); e.textContent = str; return e; }
+function tspan(parent, cls, str) { const e = S('tspan', cls ? { class: cls } : {}, parent); e.textContent = str; return e; }
+
+/* ================= проекция =================
+   Правая система: x и y на полу, z вверх. Камера смотрит сверху под углом PHI и медленно
+   поворачивается вокруг оси z (угол YAW). Это поворот без зеркала, поэтому правая тройка
+   на экране остаётся правой: если смотреть сверху, поворот от x к y идёт против часовой. */
+const PHI = .8;
+let YAW = 0, CX = 700, CY = 700, SC = 105;
+function proj(v) {
+  const c = Math.cos(YAW), s = Math.sin(YAW);
+  const X = v[0] * c - v[1] * s, D = v[0] * s + v[1] * c;     // D — глубина вдоль пола (больше — дальше)
+  return [CX + SC * X, CY - SC * (v[2] * Math.cos(PHI) + D * Math.sin(PHI)), D * Math.cos(PHI) - v[2] * Math.sin(PHI)];
+}
+/* камера: высота начала координат на экране и масштаб; на перестановке кадр отъезжает,
+   чтобы поместились и прежний вектор вверх, и новый вниз */
+const CAM = [[0, 700, 105], [19.6, 700, 105], [20.8, 520, 80], [24.6, 520, 80], [25.8, 690, 105]];
+function camAt(t) {
+  let i = 0; while (i < CAM.length - 1 && t > CAM[i + 1][0]) i++;
+  const a = CAM[i], b = CAM[Math.min(i + 1, CAM.length - 1)], u = b === a ? 0 : smooth(ramp(t, a[0], b[0]));
+  return [lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+}
+
+/* ================= сцена: данные =================
+   |a| = 3, |b| = 2, угол φ между ними 60°. Всё, что на табло, считается отсюда же. */
+const LA = 3, LB = 2, PHI0 = 60;
+const deg = d => d * Math.PI / 180;
+/* угол от a к b в градусах: в конце b ложится на прямую a. Целые градусы, чтобы табло и картинка совпадали точно. */
+function phiAt(t) { return Math.round(lerp(PHI0, 0, smooth(ramp(t, 26.8, 29.8)))); }
+const vecA = () => [LA, 0, 0];
+const vecB = ph => [LB * Math.cos(deg(ph)), LB * Math.sin(deg(ph)), 0];
+
+const fl = $('#xFloor'), floorLines = [];
+for (let i = -1; i <= 4; i++) floorLines.push([[i, -1, 0], [i, 2.6, 0]]);
+for (let j = -1; j <= 2; j++) floorLines.push([[-1, j, 0], [4.2, j, 0]]);
+const floorEls = floorLines.map(() => S('line', { class: 'gl' }, fl));
+const AX = [[[0, 0, 0], [4.6, 0, 0], 'x'], [[0, 0, 0], [0, 3.0, 0], 'y'], [[0, 0, 0], [0, 0, 5.9], 'z']];
+const axEls = AX.map(([p, q, n]) => ({ ln: S('line', { class: 'ax' }, $('#xAxes')), lab: text($('#xAxes'), 'alab', n), p, q }));
+
+const par = $('#xPar');
+const arcPath = S('polyline', { fill: 'none', 'stroke-width': 5, 'stroke-linecap': 'round' }, $('#xArc'));
+const arcHead = S('polygon', {}, $('#xArc'));
+const rightA = S('polyline', { fill: 'none', class: 's-ink', 'stroke-width': 3, 'stroke-linejoin': 'round' }, $('#xRight'));
+const rightB = S('polyline', { fill: 'none', class: 's-ink', 'stroke-width': 3, 'stroke-linejoin': 'round' }, $('#xRight'));
+const vA = arrow($('#xVecs'), 's-a'), vB = arrow($('#xVecs'), 's-b');
+const cUp = arrow($('#xUp'), 's-pos', 8), cDown = arrow($('#xDown'), 's-pos', 8);
+const ticks = [1, 2, 3, 4, 5].map(() => S('line', { class: 's-ink', 'stroke-width': 4, 'stroke-linecap': 'round' }, $('#xTicks')));
+const L = $('#xLabels');
+const lA = text(L, 'vlab f-a', 'a'), lB = text(L, 'vlab f-b', 'b');
+const lC = text(L, 'vlab f-pos', '[a, b]', { 'text-anchor': 'end' }), lC2 = text(L, 'vlab f-pos', '[b, a]', { 'text-anchor': 'end' });
+const lS = text(L, 'wlab', '', { 'text-anchor': 'middle' });
+const lRight = text(L, 'wlab', 'правая тройка', { 'text-anchor': 'end' });
+
+/* табло справа: формула длины, числа подставляются из LA, LB и угла */
+const R = $('#xRead'), RXL = 1290;
+const rF = text(R, 'sub', '|[a, b]| = |a|·|b|·sin φ', { x: RXL, y: 470 });
+const rN = S('text', { class: 'num f-ink', x: RXL, y: 568 }, R);
+tspan(rN, '', '= '); const rNa = tspan(rN, 'f-a', ''); tspan(rN, '', ' · '); const rNb = tspan(rN, 'f-b', ''); tspan(rN, '', ' · sin '); const rNp = tspan(rN, '', '');
+const rV = S('text', { class: 'num', x: RXL, y: 666 }, R);
+const rVv = tspan(rV, 'f-pos', ''); tspan(rV, 'sub', '  площадь');
+const rSwap = text(R, 'num f-ink', '[b, a] = −[a, b]', { x: RXL, y: 790 });
+const rZero = text(R, 'num f-ink', '[a, b] = 0', { x: RXL, y: 790 }), rZero2 = text(R, 'sub', 'нулевой вектор', { x: RXL, y: 862 });
+
+function render3(t) {
+  YAW = -.55 + .018 * t; [CY, SC] = camAt(t);
+  const ph = phiAt(t);
+  const A = vecA(), B = vecB(ph);
+  const ga = smooth(ramp(t, .8, 2.0)), gb = smooth(ramp(t, 1.6, 2.8));
+  const a = vmul(A, ga), b = vmul(B, gb), O = proj([0, 0, 0]);
+
+  // пол и оси
+  const fo = .55 * smooth(ramp(t, 0, .9));
+  floorLines.forEach((ln, i) => { const p = proj(ln[0]), q = proj(ln[1]); const el = floorEls[i];
+    el.setAttribute('x1', p[0]); el.setAttribute('y1', p[1]); el.setAttribute('x2', q[0]); el.setAttribute('y2', q[1]); el.setAttribute('opacity', fo); });
+  const ao = smooth(ramp(t, .2, 1.0));
+  axEls.forEach(({ ln, lab, p, q }) => { const P1 = proj(p), P2 = proj(q);
+    ln.setAttribute('x1', P1[0]); ln.setAttribute('y1', P1[1]); ln.setAttribute('x2', P2[0]); ln.setAttribute('y2', P2[1]); ln.setAttribute('opacity', ao);
+    const dx = P2[0] - P1[0], dy = P2[1] - P1[1], n = Math.hypot(dx, dy) || 1;
+    lab.setAttribute('x', P2[0] + dx / n * 26 - 11); lab.setAttribute('y', P2[1] + dy / n * 26 + 14); lab.setAttribute('opacity', ao); });
+
+  // векторы a и b
+  vA.set(O, proj(a)); vB.set(O, proj(b));
+  // подпись у конца: a чуть ниже своей прямой, b чуть выше, чтобы не слипались, когда b ляжет на a
+  const place = (el, v, op, up) => { const q = proj(vmul(v, 1.1)); el.setAttribute('x', q[0] - 2); el.setAttribute('y', q[1] + (up ? -14 : 50)); el.setAttribute('opacity', op); };
+  place(lA, A, smooth(ramp(t, 1.7, 2.2)), false); place(lB, B, smooth(ramp(t, 2.5, 3.0)), true);
+
+  // параллелограмм растёт от стороны a вдоль b
+  const w = smooth(ramp(t, 4.6, 6.0));
+  const bw = vmul(b, w);
+  par.setAttribute('points', pts([O, proj(a), proj(vadd(a, bw)), proj(bw)]));
+  const area = vlen(cross(A, B));              // площадь параллелограмма = длина [a, b]
+  const zero = 1 - smooth(ramp(area, .05, .6));
+  par.setAttribute('fill-opacity', .24 * w); par.setAttribute('stroke-opacity', w * (1 - zero * .5));
+  const ctr = proj(vmul(vadd(A, B), .6));
+  $('#xGlow').setAttribute('cx', ctr[0]); $('#xGlow').setAttribute('cy', ctr[1] - 120); $('#xGlow').setAttribute('opacity', .4 + .6 * w);
+  lS.textContent = 'S ' + (Math.abs(area - Math.round(area * 10) / 10) < 1e-9 ? '= ' : '≈ ') + fmt(area);
+  lS.setAttribute('x', ctr[0]); lS.setAttribute('y', ctr[1] + 16); lS.setAttribute('opacity', win(t, 6.2, 26.9, .5, .4));
+
+  // [a, b]: вырастает из начала; при перестановке переворачивается вниз (поворот вокруг оси пола, длина не меняется)
+  const C = cross(A, B);                       // для векторов на полу это (0, 0, |a|·|b|·sin φ)
+  const gc = smooth(ramp(t, 6.8, 8.4));
+  let flip = smooth(ramp(t, 21.2, 23.0));
+  if (t >= 24.6) flip = 1 - smooth(ramp(t, 24.6, 25.6));
+  const swapped = t >= 20.6 && t < 25.0;        // первый множитель — b
+  const th = Math.PI * flip, cY = Math.cos(YAW), sY = Math.sin(YAW);
+  const side = [-cY, sY, 0];                   // направление пола, которое на экране идёт влево (там пусто)
+  const len = C[2] * gc;
+  const tip = vadd(vmul([0, 0, 1], len * Math.cos(th)), vmul(side, len * Math.sin(th)));
+  const Pt = proj(tip);
+  if (tip[2] >= 0) { cUp.set(O, Pt); cDown.set(O, O); } else { cDown.set(O, Pt); cUp.set(O, O); }
+  // прежний [a, b] пунктиром, пока вектор смотрит вниз
+  const gho = win(t, 21.4, 25.0, .4, .4) * smooth(ramp(flip, .3, .6)), Pg = proj([0, 0, C[2]]);
+  const gEl = $('#xGhostC'); gEl.setAttribute('x1', O[0]); gEl.setAttribute('y1', O[1]); gEl.setAttribute('x2', Pg[0]); gEl.setAttribute('y2', Pg[1]); gEl.setAttribute('opacity', gho * .8);
+
+  // засечки через единицу длины: длина [a, b] в тех же клетках, что и площадь
+  const tko = win(t, 9.8, 20.4, .3, .4);
+  ticks.forEach((el, i) => { const z = i + 1, q = proj([0, 0, z]), on = z <= len + 1e-9 ? 1 : 0;
+    el.setAttribute('x1', q[0] - 15); el.setAttribute('x2', q[0] + 15); el.setAttribute('y1', q[1]); el.setAttribute('y2', q[1]);
+    el.setAttribute('opacity', on * tko * smooth(ramp(t, 9.8 + .25 * i, 10.1 + .25 * i))); });
+
+  // подпись у конца вектора
+  const lo = smooth(ramp(t, 8.0, 8.5)) * (1 - zero);
+  // слева от конца (там пусто); пока вектор лежит почти горизонтально, подпись прячется и меняет текст
+  const sw = flip > .5 ? 1 : 0, hide = 1 - smooth(ramp(Math.abs(Math.sin(th)), .25, .55));
+  const setLab = (el, op) => { el.setAttribute('x', Pt[0] - 22); el.setAttribute('y', Pt[1] + (tip[2] >= 0 ? 22 : 10)); el.setAttribute('opacity', op); };
+  setLab(lC, lo * hide * (1 - sw)); setLab(lC2, lo * hide * sw);
+
+  // прямые углы между [a, b] и каждым из векторов
+  const ro = smooth(ramp(t, 8.2, 8.8)) * (1 - smooth(ramp(t, 19.8, 20.4)) + smooth(ramp(t, 25.8, 26.4))) * (1 - zero);
+  const k = .45, zt = [0, 0, k];
+  const sq = u => { const e = vmul(u, k / vlen(u)); return pts([proj(e), proj(vadd(e, zt)), proj(zt)]); };
+  rightA.setAttribute('points', sq(A)); rightB.setAttribute('points', sq(B));
+  rightA.setAttribute('opacity', ro * .8); rightB.setAttribute('opacity', ro * .8);
+
+  // дуга поворота от первого множителя ко второму на полу
+  let p = smooth(ramp(t, 15.4, 16.4));
+  if (t >= 20.0 && t < 20.6) p = 1 - smooth(ramp(t, 20.0, 20.5));
+  if (t >= 20.6 && t < 24.6) p = smooth(ramp(t, 20.6, 21.4));
+  if (t >= 24.6 && t < 25.0) p = 1 - smooth(ramp(t, 24.6, 24.95));
+  if (t >= 25.0) p = smooth(ramp(t, 25.0, 25.7));
+  const t1 = swapped ? deg(ph) : 0, dt = swapped ? -deg(ph) : deg(ph);
+  const rr = 1.1, N = 30, list = [];
+  for (let i = 0; i <= N; i++) { const a2 = t1 + dt * p * i / N; list.push(proj([rr * Math.cos(a2), rr * Math.sin(a2), 0])); }
+  const arcOp = p > .02 && Math.abs(dt) > .05 ? (1 - zero) : 0;
+  const arcCol = swapped ? 'var(--neg)' : 'var(--pos)';
+  arcPath.setAttribute('points', pts(list)); arcPath.style.stroke = arcCol; arcPath.setAttribute('opacity', arcOp);
+  const e1 = list[N], e0 = list[N - 2], hx = e1[0] - e0[0], hy = e1[1] - e0[1], hn = Math.hypot(hx, hy) || 1, ux = hx / hn, uy = hy / hn;
+  arcHead.setAttribute('points', pts([[e1[0] + ux * 16, e1[1] + uy * 16], [e1[0] - uy * 11, e1[1] + ux * 11], [e1[0] + uy * 11, e1[1] - ux * 11]]));
+  arcHead.style.fill = arcCol; arcHead.setAttribute('opacity', arcOp);
+  lRight.setAttribute('x', O[0] - 30); lRight.setAttribute('y', O[1] + 60);
+  lRight.setAttribute('opacity', win(t, 16.2, 20.0, .5, .4));
+
+  // табло: |[a, b]| = |a|·|b|·sin φ, числа из тех же векторов
+  const nA = vlen(A), nB = vlen(B), val = nA * nB * Math.sin(deg(ph));
+  rNa.textContent = fmt(nA); rNb.textContent = fmt(nB); rNp.textContent = ph + '°';
+  const exact = Math.abs(val - Math.round(val * 10) / 10) < 1e-9;
+  rVv.textContent = (exact ? '= ' : '≈ ') + fmt(val);
+  rVv.style.fill = val < .05 ? 'var(--mute)' : 'var(--pos)';
+  rF.setAttribute('opacity', smooth(ramp(t, 10.2, 10.8)));
+  rN.setAttribute('opacity', smooth(ramp(t, 10.8, 11.4)));
+  rV.setAttribute('opacity', smooth(ramp(t, 11.5, 12.1)));
+  rSwap.setAttribute('opacity', win(t, 22.6, 24.8, .5, .4));
+  const zo = smooth(ramp(t, 30.0, 30.6)); rZero.setAttribute('opacity', zo); rZero2.setAttribute('opacity', zo);
+}
+
+/* призрачные знаки: медленный дрейф (функция времени), без случайности */
+const GH = [...document.querySelectorAll('#ghosts span')];
+const GP = [[1180, 40, .11, 0], [80, 560, .09, 1.7], [60, 760, .13, 3.1], [1180, 790, .07, 4.4], [140, 300, .1, 5.6]];
+function renderGhosts(t) {
+  GH.forEach((el, i) => { const [x, y, f, ph] = GP[i];
+    el.style.transform = `translate(${(x + 46 * Math.sin(f * t + ph)).toFixed(1)}px, ${(y + 22 * Math.cos(f * .8 * t + ph)).toFixed(1)}px)`; });
+}
+
+/* ================= шкала: большие фразы ================= */
+const tl = gsap.timeline({ paused: true });
+/* вход с размытием по направлению движения; выход быстрее входа */
+function say(sel, tIn, tOut, from = 'left') {
+  const dx = from === 'left' ? -90 : from === 'right' ? 90 : 0, dy = from === 'up' ? -60 : from === 'down' ? 60 : 0;
+  tl.fromTo(sel, { opacity: 0, x: dx, y: dy, filter: 'blur(16px)' }, { opacity: 1, x: 0, y: 0, filter: 'blur(0px)', duration: .8, ease: 'power4.out', immediateRender: false }, tIn);
+  tl.to(sel, { opacity: 0, y: -40, filter: 'blur(12px)', duration: .4, ease: 'power2.in' }, tOut);
+}
+say('#s1', .5, 4.3, 'left');
+say('#s2', 4.9, 8.9, 'down');
+say('#s3', 9.4, 14.6, 'left');
+say('#s4', 15.1, 19.6, 'left');
+say('#s5', 20.4, 24.6, 'down');
+say('#s6', 26.4, 32.6, 'left');
+tl.to({}, { duration: .01 }, DUR);
+
+function render() {
+  const t = tl.time();
+  render3(t); renderGhosts(t);
+  $('#fade').style.opacity = Math.max(1 - smooth(ramp(t, 0, .5)), smooth(ramp(t, 33.4, 34))).toFixed(3);
+}
+gsap.ticker.add(render);
+
+/* ================= управление: автозапуск и повтор, без плеера =================
+   Пауза бывает по трём причинам: зритель нажал «Пауза» (кнопка под роликом на сайте или пробел),
+   ролик ушёл с экрана (зачем крутить невидимое) или в системе включено «уменьшить движение» —
+   тогда ролик сам не запускается и показывает итоговый кадр: параллелограмм, [a, b], дуга и табло. */
+const q = new URLSearchParams(location.search);
+const REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const REST_FRAME = 18.2;
+let userPaused = REDUCE || q.has('clean'), onScreen = true, started = false;
+function postState() { if (parent !== window) parent.postMessage({ vyshmat: 'video-state', paused: userPaused }, '*'); }
+function sync() {
+  if (!started) return;
+  const run = !userPaused && onScreen;
+  if (run && tl.paused()) tl.play(); else if (!run && !tl.paused()) tl.pause();
+}
+let atRest = false;                          // стоим на итоговом кадре из-за «уменьшить движение»
+function toggle() { userPaused = !userPaused; if (!userPaused && atRest) { atRest = false; tl.time(0); } sync(); postState(); }
+function start() { tl.play(0); }
+tl.eventCallback('onComplete', () => { if (!userPaused && onScreen) start(); });
+window.OPENER = { W, H, DURATION: DUR, tl, ready: false, seek(t) { tl.pause(t, false); render(); }, play: start, seekFrame(t) { this.seek(t); return Promise.resolve(); } };
+addEventListener('keydown', e => {
+  if (/^[rR]$/.test(e.key)) { userPaused = false; start(); postState(); }
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+});
+addEventListener('message', e => { const d = e.data; if (e.source === parent && d && d.vyshmat === 'video' && d.cmd === 'toggle') toggle(); });
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; sync(); }).observe(stage);
+if (q.has('debug')) {
+  const dbg = $('#dbg'); dbg.style.display = 'flex'; const sc = $('#dScrub'), ck = $('#dClock'); let drag = false;
+  gsap.ticker.add(() => { if (!drag) sc.value = String(tl.time() / DUR * 1000); ck.textContent = tl.time().toFixed(2) + 's'; $('#dPlay').textContent = tl.paused() ? 'Play' : 'Pause'; });
+  sc.addEventListener('pointerdown', () => { drag = true; tl.pause(); }); addEventListener('pointerup', () => drag = false);
+  sc.addEventListener('input', () => { tl.pause(); tl.time(sc.value / 1000 * DUR); }); $('#dPlay').onclick = () => tl.paused() ? tl.play() : tl.pause();
+}
+document.fonts.ready.then(() => {
+  started = true;
+  if (REDUCE && !q.has("clean")) { window.OPENER.seek(REST_FRAME); atRest = true; } else render();
+  window.OPENER.ready = true;
+  if (!userPaused) start();
+  postState();
+});
+</script>
+</body>
+</html>
