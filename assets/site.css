@@ -145,6 +145,8 @@ p { margin: 0 0 1em; }
 .katex .katex-mathml { left: 0; top: 0; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; margin: 1em 0; }
 .katex { font-size: 1.08em; }
+/* общий max-width для svg сжимал стрелки над векторами до нуля */
+.katex svg { max-width: none; }
 .term { font-weight: 700; color: var(--accent-2); }
 
 @media (max-width: 1000px) {
