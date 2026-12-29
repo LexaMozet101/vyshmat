@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Выбор оформления — Вышмат к экзамену</title>
 <meta name="description" content="Подготовка к экзамену по высшей математике: ответы на 58 вопросов с выводами, задачи и тренажёр билета.">
-<script>(function(){var ok=["depth","museum","fog"],t='depth';try{var q=new URLSearchParams(location.search).get('theme'),c=q||localStorage.getItem('vyshmat.theme');if(ok.indexOf(c)>=0)t=c;}catch(e){}document.documentElement.setAttribute('data-theme',t);if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');})();</script>
-<link rel="stylesheet" href="assets/fonts.css">
-<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
-<link rel="stylesheet" href="assets/site.css">
+<meta name="theme-color" content="#05070f"><link rel="icon" type="image/png" href="assets/icons/icon-192.png"><link rel="apple-touch-icon" href="assets/icons/apple-180.png">
+<meta property="og:type" content="website"><meta property="og:title" content="Выбор оформления — Вышмат к экзамену"><meta property="og:description" content="Подготовка к экзамену по высшей математике: ответы на 58 вопросов с выводами, задачи и тренажёр билета."><meta property="og:image" content="https://lexamozet101.github.io/vyshmat/assets/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<script>(function(){var ok=["depth","museum","fog"],t='depth';try{var q=new URLSearchParams(location.search).get('theme'),c=q||localStorage.getItem('vyshmat.theme');if(ok.indexOf(c)>=0)t=c;}catch(e){}document.documentElement.setAttribute('data-theme',t);if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');var m=null;try{m=localStorage.getItem('dive.motion');}catch(e){}if(m?m==='on':!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('moving');addEventListener('unhandledrejection',function(e){if(e.reason&&/ViewTransition|Transition was/.test(e.reason.message))e.preventDefault();});})();</script>
+<link rel="stylesheet" href="assets/fonts.css?aee1ea23">
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css?ede4551e">
+<link rel="stylesheet" href="assets/site.css?68fad7ea">
+<link rel="stylesheet" href="assets/shell.css?511adfcd">
 </head>
 <body class="page-design">
 <a class="skip" href="#main">Перейти к содержанию</a>
@@ -16,7 +19,8 @@
   <a class="brand" href="index.html"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M22.5 5.2c-1.2-1.3-3.6-1.1-4.6.9-.9 1.8-1.4 6-2 10.4-.6 4.6-1.1 8.7-2.1 10.4-1 1.9-3.4 2.1-4.6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Вышмат к экзамену</span></a>
   
   <div class="topbar-tools">
-    <nav class="tb-nav" aria-label="Разделы сайта"><a class="tb-link" href="bilety.html">Билеты</a><a class="tb-link" href="trenazher.html">Тренажёр</a></nav>
+    <nav class="tb-nav" aria-label="Разделы сайта"><a class="tb-link tb-wide" href="povtor.html">Повторение</a><a class="tb-link" href="bilety.html">Билеты</a><a class="tb-link" href="trenazher.html">Тренажёр</a><a class="tb-link tb-wide" href="formuly.html">Формулы</a></nav>
+    <button type="button" class="search-btn" data-search aria-label="Поиск" title="Поиск: клавиша /"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
     <a class="know-mini" href="bilety.html" data-know-mini title="Сколько вопросов билета ты отметил как «знаю»"></a>
     <button type="button" class="theme-btn" data-theme-open aria-expanded="false" aria-controls="theme-menu" aria-label="Оформление"><svg class="tb-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg><span class="tb-text">Оформление</span></button>
     <div class="theme-menu" id="theme-menu" data-theme-menu hidden><p class="theme-menu-title">Оформление</p><ul><li><button type="button" data-set-theme="depth"><span class="swatch swatch-depth" aria-hidden="true"></span><span>Глубина</span></button></li><li><button type="button" data-set-theme="museum"><span class="swatch swatch-museum" aria-hidden="true"></span><span>Музей</span></button></li><li><button type="button" data-set-theme="fog"><span class="swatch swatch-fog" aria-hidden="true"></span><span>Туман</span></button></li></ul><a href="design.html">Сравнить все три</a></div>
@@ -54,6 +58,7 @@
 <footer class="foot">
   <p>Теория, выводы и задачи написаны для этого сайта по лекциям и конспектам курса высшей математики (1 семестр). Отметки и решения хранятся только в твоём браузере.</p>
   <p><button type="button" class="linkish" data-progress-code>Перенести прогресс на другое устройство</button></p>
+  <p data-offline role="status" hidden></p>
 </footer>
 <dialog class="code-dialog" data-code-dialog>
   <form method="dialog">
@@ -66,9 +71,12 @@
     <div class="dialog-actions"><button type="button" data-code-import>Добавить прогресс</button><button value="close">Закрыть</button></div>
   </form>
 </dialog>
-<script src="assets/vendor/katex/katex.min.js"></script>
-<script src="assets/course.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/vendor/katex/katex.min.js?6d07aa75"></script>
+<script src="assets/course.js?14dc5638"></script>
+<script src="assets/glow.js?af7a5941"></script>
+<script src="assets/shell.js?fed4d994"></script>
+<script src="assets/finale.js?7c73f9fe"></script>
+<script src="assets/app.js?09dca1e4"></script>
 <script>App.initDesign();</script>
 </body>
 </html>

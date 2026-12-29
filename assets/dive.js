@@ -34,8 +34,8 @@
   }
   const tellPlan = () => document.dispatchEvent(new CustomEvent('marks', { detail: real })); tellPlan();
   function greet() {                                         // кнопка «Продолжить» и отсчёт дней, обновляются и при возвращении на страницу
-    const next = COURSE.flatMap((s) => s.topics).find((t) => t.qs.some((q) => real[q] !== 'know')) || COURSE[0].topics[0];
-    if (Object.keys(real).length) { const a = $('[data-next]'); a.href = `${window.SITE}t-${next.id}.html`; a.textContent = `Продолжить: ${next.short}`; }
+    const next = COURSE.flatMap((s) => s.topics).find((t) => t.qs.some((q) => real[q] !== 'know'));
+    if (!next) { const a = $('[data-next]'); a.href = `${window.SITE}povtor.html`; a.textContent = 'Повторить за 5 минут'; } else if (Object.keys(real).length) { const a = $('[data-next]'); a.href = `${window.SITE}t-${next.id}.html`; a.textContent = `Продолжить: ${next.short}`; }
     const d = Math.round((new Date(2027, 0, 14) - new Date(new Date().setHours(0, 0, 0, 0))) / 864e5); $('[data-days]').textContent = d > 0 ? `До экзамена ${d} ${plural(d, 'день', 'дня', 'дней')}.` : d === 0 ? 'Экзамен сегодня. Удачи!' : '';
   }
   greet();
@@ -430,11 +430,11 @@
     try { localStorage.setItem('dive.seen', JSON.stringify(know)); } catch (e) { /* без сохранения */ }
     if (add.length) { const text = add.length === 1 ? `Загорелся новый огонёк: вопрос ${add[0]}` : `${plural(add.length, 'Загорелся', 'Загорелись', 'Загорелись')} ${add.length} ${plural(add.length, 'новый огонёк', 'новых огонька', 'новых огоньков')}`; clearTimeout(newsOff); setTimeout(() => { news.classList.add('on'); news.textContent = text; }, calm ? 0 : delay * 1000); newsOff = setTimeout(() => news.classList.remove('on'), delay * 1000 + 6500); }
   }
-  const again = () => { greet(); const now = readMarks(); if (JSON.stringify(now) === JSON.stringify(real)) return; real = now; ownMarks(); greet(); tellPlan(); kindle(.3); wake(); };
+  const again = () => { greet(); const now = readMarks(); if (JSON.stringify(now) === JSON.stringify(real)) return; real = now; ownMarks(); greet(); tellPlan(); kindle(.3); wake(); window.Finale.check(); };
   addEventListener('pageshow', (ev) => { if (ev.persisted) { again(); wake(); } }); addEventListener('storage', () => { if (!document.hidden) again(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); });
   $$('.btn').forEach((b) => b.addEventListener('pointermove', (ev) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ev.clientX - r.left + 'px'); b.style.setProperty('--my', ev.clientY - r.top + 'px'); }));
   $$('[data-look]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.look === look); b.addEventListener('click', () => { try { localStorage.setItem('vyshmat.theme', b.dataset.look); } catch (e) { /* без сохранения */ } location.href = location.pathname; }); });
-  const pb = $('.pause'), motionUi = () => { document.documentElement.classList.toggle('calm', calm); pb.textContent = calm ? 'Включить движение' : 'Остановить движение'; };
+  const pb = $('.pause'), motionUi = () => { document.documentElement.classList.toggle('calm', calm); document.documentElement.classList.toggle('moving', !calm); pb.textContent = calm ? 'Включить движение' : 'Остановить движение'; };
   const setCalm = (on) => { calm = on; born = max(born, 9); lightAt.fill(0); motionUi(); wake(); };   // вход не замирает на полпути
   pb.addEventListener('click', () => { setCalm(!calm); try { localStorage.setItem('dive.motion', calm ? 'off' : 'on'); } catch (e) { /* без сохранения */ } }); motionUi();
 

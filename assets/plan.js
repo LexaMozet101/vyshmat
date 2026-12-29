@@ -21,8 +21,10 @@
 
   function repeat(marks) {
     const box = $('[data-repeat]'); box.textContent = '';
+    let wait = 0; try { wait = window.Shell.due(JSON.parse(localStorage.getItem('vyshmat.progress') || '{}'), now()).length; } catch (e) { /* отметок нет */ }
+    if (wait) box.append(el('a', { className: 'five', href: `${SITE}povtor.html` }, 'Повторить за 5 минут', el('small', { textContent: `${window.Shell.plural(wait, 'ждёт', 'ждут', 'ждут')} ${wait} ${window.Shell.plural(wait, 'вопрос', 'вопроса', 'вопросов')}` })));
     const weak = Object.keys(marks).filter((q) => marks[q] !== 'know').sort((a, b) => (marks[a] === 'no' ? 0 : 1) - (marks[b] === 'no' ? 0 : 1) || a - b).slice(0, REPEAT_MAX);
-    if (!weak.length) { box.append(el('p', { textContent: 'Пока пусто. Отметь вопрос «повторить» или «не знаю», и он появится здесь.' })); return; }
+    if (!weak.length) { box.append(el('p', { textContent: 'Вопросов с отметкой «повторить» и «не знаю» сейчас нет.' })); return; }
     box.append(el('ul', {}, ...weak.map((q) => el('li', { className: marks[q] }, el('a', { href: `${SITE}t-${topicOf[q]}.html#q${q}` }, el('b', { textContent: q }), WORDS[q])))));
   }
 

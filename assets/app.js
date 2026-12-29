@@ -263,7 +263,7 @@
   }
 
   function blank() {
-    return { v: VERSION, topics: {}, days: {}, exam: {}, created: Date.now() };
+    return { v: VERSION, topics: {}, days: {}, exam: {}, cards: {}, tickets: [], created: Date.now() };
   }
 
   // ---------- проверка данных ----------
@@ -305,11 +305,30 @@
 
   // Отметка вопроса билета: know — знаю, repeat — повторить, no — не знаю.
   const EXAM_STATES = ['know', 'repeat', 'no'];
-  const Q_RE = /^([1-9]|[1-5]\d)$/;
+  const Q_RE = /^([1-9]|[1-4]\d|5[0-8])$/;
   function cleanExam(e) {
     if (!isObj(e) || EXAM_STATES.indexOf(e.s) < 0) return undefined;
     return { s: e.s, at: stamp(e.at) || 0 };
   }
+
+  // Карточка повторения: b — сколько раз подряд вспомнил (0…4), due — в какой день показать снова.
+  function cleanCard(c) {
+    if (!isObj(c) || !DAY_RE.test(c.due)) return undefined;
+    return { b: Math.round(num(c.b, 0, 4) || 0), due: c.due, at: stamp(c.at) || 0 };
+  }
+
+  // Билет из тренажёра: q — вопросы и оценка себе, t — задачи (раздел и решена ли), sec — сколько секунд заняло.
+  const SEC_RE = /^[a-z]{2,4}$/;
+  const MAX_TICKETS = 60;
+  function cleanTicket(t) {
+    if (!isObj(t) || !stamp(t.at)) return undefined;
+    return {
+      at: stamp(t.at), sec: Math.round(num(t.sec, 0, 86400) || 0),
+      q: cleanMap(t.q, (m) => (EXAM_STATES.indexOf(m) >= 0 ? m : ''), Q_RE),
+      t: (Array.isArray(t.t) ? t.t : []).slice(0, 5).filter((x) => isObj(x) && SEC_RE.test(x.s)).map((x) => ({ s: x.s, ok: x.ok === true ? true : x.ok === false ? false : null })),
+    };
+  }
+  const cleanTickets = (list) => (Array.isArray(list) ? list : []).map(cleanTicket).filter(Boolean).sort((a, b) => a.at - b.at).slice(-MAX_TICKETS);
 
   function cleanTopic(t) {
     if (!isObj(t)) return undefined;
@@ -326,6 +345,8 @@
       topics: cleanMap(s.topics, cleanTopic),
       days: cleanMap(s.days, (n) => { const x = num(n, 0, 1e6); return x === null ? undefined : Math.round(x); }, DAY_RE),
       exam: cleanMap(s.exam, cleanExam, Q_RE),
+      cards: cleanMap(s.cards, cleanCard, Q_RE),
+      tickets: cleanTickets(s.tickets),
       created: stamp(s.created) || Date.now(),
     };
   }
@@ -458,6 +479,45 @@
   function clearExam(n) {
     if (!state.exam[n]) return;
     delete state.exam[n];
+    save();
+  }
+
+  // ---------- повторение ----------
+  // Вспомнил — вопрос вернётся через 2, 4, 7, потом 10 дней; забыл — завтра. Позже кануна экзамена не откладываем.
+  const GAPS = [1, 2, 4, 7, 10];
+
+  function dayAfter(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    const k = dayKey(d), exam = g.COURSE && g.COURSE.exam;
+    if (!exam) return k;
+    const eve = new Date(exam + 'T12:00:00');
+    eve.setDate(eve.getDate() - 1);
+    const last = dayKey(eve), today = dayKey();
+    return k > last && today < last ? last : k;
+  }
+
+  function review(n, ok) {
+    if (!Q_RE.test(String(n))) return null;
+    const at = Date.now(), old = state.cards[n];
+    // Повторил раньше срока и вспомнил: срок и ступень не двигаем, иначе «знаю» набиралось бы за один вечер.
+    if (ok && old && old.due > dayKey()) { activity(); save(); return old; }
+    const b = ok ? Math.min(4, (state.cards[n] ? state.cards[n].b : 0) + 1) : 0;
+    state.cards[n] = { b, due: dayAfter(GAPS[b]), at };
+    const mark = examState(n);
+    if (ok && b >= 2 && mark !== 'know') state.exam[n] = { s: 'know', at };       // вспомнил дважды подряд
+    if (!ok && (mark === 'know' || !mark)) state.exam[n] = { s: 'repeat', at };
+    activity();
+    save();
+    return state.cards[n];
+  }
+
+  // ---------- история билетов ----------
+
+  function saveTicket(rec) {
+    const t = cleanTicket(rec);
+    if (!t) return;
+    state.tickets = cleanTickets(state.tickets.filter((x) => x.at !== t.at).concat(t));
     save();
   }
 
@@ -632,6 +692,8 @@
     for (const [d, n] of Object.entries(other.days)) next.days[d] = Math.max(next.days[d] || 0, n);
     // Отметка вопроса: берём более свежую.
     for (const [q, e] of Object.entries(other.exam || {})) if (!next.exam[q] || e.at > next.exam[q].at) next.exam[q] = e;
+    for (const [q, c] of Object.entries(other.cards)) if (!next.cards[q] || c.at > next.cards[q].at) next.cards[q] = c;
+    next.tickets = cleanTickets(next.tickets.concat(other.tickets.filter((t) => !next.tickets.some((x) => x.at === t.at))));
     state = next;
     save();
   }
@@ -643,7 +705,7 @@
   g.Progress = {
     XP, RANKS, PASS_PCT, dayKey, grade,
     readChunk, answerCheck, quizResult, problemSolved, explainDone,
-    EXAM_STATES, setExam, clearExam, examState, examCounts,
+    EXAM_STATES, setExam, clearExam, examState, examCounts, review, saveTicket,
     peek, isMastered, topicXp, totalXp, rank, streak, bestStreak, heat, sectionStats,
     exportCode, importCode, onChange, requestPersist,
     get state() { return state; },
@@ -1096,7 +1158,7 @@
     card.classList.add('is-solved');
   }
 
-  function calcCard(topicId, p, i, fresh) {
+  function calcCard(topicId, p, i, fresh, onDone) {
     const { h, tx } = App.ui;
     const card = h('article', { class: `prob prob-${p.kind}`, id: `p-${p.id}` });
     card.append(header(p, i, topicId));
@@ -1178,6 +1240,7 @@
         g.Progress.problemSolved(topicId, p.id, { hints, shown, kind: p.kind });
         markDone(card, shown);
         showSolution('Полное решение, сверь ход мысли');
+        if (onDone && !shown) onDone(true);
         bCheck.disabled = true; bHint.disabled = true; bShow.hidden = true;
       }
 
@@ -1191,6 +1254,7 @@
       });
       bShow.addEventListener('click', () => {
         shown = true;
+        if (onDone) onDone(false);
         showSolution('Решение');
         bShow.hidden = true;
         msg.textContent = 'Разбери решение, потом нажми «Новые числа» и реши такую же задачу сам: тогда она засчитается полностью.';
@@ -1211,8 +1275,8 @@
   }
 
   // Одна карточка задачи (её же берёт тренажёр билета). Новые числа сразу — опция fresh.
-  App.problemCard = function (topicId, p, i, fresh) {
-    return p.kind === 'qual' ? qualCard(topicId, p, i) : calcCard(topicId, p, i, fresh);
+  App.problemCard = function (topicId, p, i, fresh, onDone) {
+    return p.kind === 'qual' ? qualCard(topicId, p, i) : calcCard(topicId, p, i, fresh, onDone);
   };
 
   App.renderProblems = function (topicId, problems, root) {
@@ -1265,18 +1329,19 @@
     const buttons = P.EXAM_STATES.map((st) => {
       const b = h('button', { type: 'button', class: `qs-btn qs-${st}`, 'data-st': st, 'aria-pressed': 'false' }, LABELS[st]);
       b.addEventListener('click', () => {
-        if (P.examState(n) === st) P.clearExam(n); else P.setExam(n, st);
+        // rate — оценка за этот ответ (тренажёр): старую отметку не показываем и повторным нажатием не снимаем
+        if (o.rate) { P.setExam(n, st); rated = st; } else if (P.examState(n) === st) P.clearExam(n); else P.setExam(n, st);
         sync();
-        if (o.onChange) o.onChange(P.examState(n));
+        if (o.onChange) o.onChange(o.rate ? st : P.examState(n));
       });
       box.append(b);
       return b;
     });
-    let off = null;
+    let off = null, rated = null;
     function sync() {
       // кнопки убрали со страницы (тренажёр вытянул другой билет) — отписываемся
       if (off && !box.isConnected) { off(); off = null; return; }
-      const cur = P.examState(n);
+      const cur = o.rate ? rated : P.examState(n);
       buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-st') === cur)));
     }
     sync();
@@ -1455,6 +1520,9 @@
     App.renderProblems(topicId, T.problems || [], $('[data-problems]'));
     renderStatus(topicId, chunks);
     g.Progress.onChange(() => renderStatus(topicId, chunks));
+    // Ссылка из поиска может вести к задаче, которая появилась только сейчас: докручиваем до неё.
+    const goal = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (goal) requestAnimationFrame(() => goal.scrollIntoView({ behavior: 'instant', block: 'start' }));
   };
 })(window);
 
@@ -1537,7 +1605,7 @@
     return out;
   }
 
-  function questionCard(n, idx) {
+  function questionCard(n, idx, onRate) {
     const { h } = App.ui;
     const Q = g.COURSE.questions[n];
     const plan = g.EXAM_PLANS[n];
@@ -1554,11 +1622,49 @@
       out.append(head, h('div', { class: 'tq-plan-body', html: plan.plan }),
         h('p', {}, h('a', { href: `t-${Q.topic}.html#q${n}`, target: '_blank', rel: 'noopener' }, 'Полный ответ с выводом'), ' откроется в новой вкладке.'),
         h('p', { class: 'tq-rate' }, 'Как ты ответил?'),
-        App.statusButtons(n));
+        App.statusButtons(n, { rate: true, onChange: onRate }));
       head.focus();
     });
     card.append(h('p', { class: 'tq-hint' }, 'Напиши на листке определение, формулировку и вывод. Потом сверься с планом.'), reveal, out);
     return card;
+  }
+
+  // ---------- прошлые билеты ----------
+
+  const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const when = (at) => { const d = new Date(at); return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const minutes = (sec) => (sec < 60 ? 'меньше минуты' : `${Math.round(sec / 60)} мин`);
+
+  // Сколько ответов и задач удалось по каждому разделу.
+  function bySection(tickets) {
+    const out = {};
+    const add = (id, ok) => { const s = (out[id] = out[id] || { ok: 0, all: 0 }); s.all++; if (ok) s.ok++; };
+    tickets.forEach((t) => {
+      Object.entries(t.q).forEach(([n, m]) => { if (m) add(g.COURSE.questions[n].section, m === 'know'); });
+      t.t.forEach((x) => { if (x.ok !== null) add(x.s, x.ok); });
+    });
+    return g.COURSE.sections.filter((s) => out[s.id]).map((s) => ({ s, ...out[s.id] })).sort((a, b) => a.ok / a.all - b.ok / b.all || b.all - a.all);
+  }
+
+  function renderHistory(box) {
+    const { h } = App.ui;
+    const list = g.Progress.state.tickets.slice().reverse();
+    box.hidden = !list.length;
+    box.innerHTML = '';
+    if (!list.length) return;
+    const secs = bySection(list), worst = secs[0];
+    box.append(h('h2', {}, 'Прошлые билеты'));
+    if (secs.length) {
+      box.append(h('p', { class: 'th-say' }, worst.ok === worst.all ? 'Пока все ответы и задачи удались.'
+        : ['Слабее всего идёт раздел «', h('a', { href: `index.html#sec-${worst.s.id}` }, worst.s.title), `»: удалось ${worst.ok} из ${worst.all}.`]));
+      box.append(h('ul', { class: 'th-secs' }, secs.map(({ s, ok, all }) => h('li', {}, h('span', {}, s.title), h('i', { class: 'th-bar', style: `--p:${ok / all}`, 'aria-hidden': 'true' }), h('b', {}, `${ok} из ${all}`)))));
+    }
+    box.append(h('ol', { class: 'th-list' }, list.map((t) => {
+      const solved = t.t.filter((x) => x.ok).length;
+      return h('li', {}, h('p', { class: 'th-when' }, `${when(t.at)}, ${minutes(t.sec)}`),
+        h('ul', {}, Object.entries(t.q).map(([n, m]) => { const q = g.COURSE.questions[n]; return h('li', { class: m ? `is-${m}` : '' }, h('a', { href: `t-${q.topic}.html#q${n}` }, `${n}. ${q.w}`), ` ${App.examSaid(m)}`); })),
+        h('p', { class: 'th-tasks' }, `Задачи: ${solved} из ${t.t.length} без подсмотренного решения.`));
+    })));
   }
 
   App.initTrainer = function () {
@@ -1566,6 +1672,9 @@
     const ticket = $('[data-ticket]');
     const msg = $('[data-tr-msg]');
     let timer = 0;
+    const history = $('[data-history]');
+    renderHistory(history);
+    g.Progress.onChange(() => renderHistory(history));
 
     function draw() {
       const qs = drawQuestions($('[data-tr-weak]').checked);
@@ -1575,6 +1684,16 @@
       ticket.hidden = false;
       ticket.innerHTML = '';
       const t0 = Date.now();
+      // В историю билет попадает после первой оценки: просто открытый и брошенный там не нужен.
+      const tasks = drawTasks();
+      const rec = { at: t0, sec: 0, q: Object.fromEntries(qs.map((n) => [n, ''])), t: tasks.map((t) => ({ s: t.section, ok: null })) };
+      const keep = () => { rec.sec = Math.floor((Date.now() - t0) / 1000); g.Progress.saveTicket(rec); if (Object.values(rec.q).every(Boolean) && rec.t.every((x) => x.ok !== null)) finish(); };
+      const finish = () => {
+        clearInterval(timer);
+        done.hidden = false;
+        done.textContent = `Билет разобран ${rec.sec < 60 ? 'меньше чем за минуту' : `за ${minutes(rec.sec)}`}: вопросов «знаю» ${Object.values(rec.q).filter((m) => m === 'know').length} из 2, задач ${rec.t.filter((x) => x.ok).length} из ${rec.t.length}. Он уже в списке прошлых билетов.`;
+      };
+      const done = h('p', { class: 'tk-done', role: 'status', hidden: true });
       const clock = h('span', { class: 'tk-time', 'aria-live': 'off' }, '0:00');
       timer = setInterval(() => {
         const s = Math.floor((Date.now() - t0) / 1000);
@@ -1586,22 +1705,111 @@
         h('button', { type: 'button', class: 'btn btn-quiet', onclick: draw }, 'Вытянуть другой'));
       ticket.append(head);
       const theory = h('section', { class: 'tk-part' }, h('h3', { class: 'tk-part-h' }, 'Теория'));
-      qs.forEach((n, i) => theory.append(questionCard(n, i)));
+      qs.forEach((n, i) => theory.append(questionCard(n, i, (m) => { rec.q[n] = m; keep(); })));
       ticket.append(theory);
 
-      const tasks = drawTasks();
       const practice = h('section', { class: 'tk-part' }, h('h3', { class: 'tk-part-h' }, 'Задачи'));
       if (!tasks.length) practice.append(h('p', { class: 'muted' }, 'Задачи появятся вместе с темами.'));
       tasks.forEach((t, i) => {
         const sec = g.COURSE.sections.find((s) => s.id === t.section);
-        practice.append(h('p', { class: 'tk-from' }, `Задача ${i + 1} — ${sec ? sec.title.toLowerCase() : ''}`));
-        practice.append(App.problemCard(t.topic, t.p, i, true));
+        practice.append(h('p', { class: 'tk-from' }, `Раздел: ${sec ? sec.title.toLowerCase() : ''}`));
+        practice.append(App.problemCard(t.topic, t.p, i, true, (ok) => { if (rec.t[i].ok === null) { rec.t[i].ok = ok; keep(); } }));
       });
-      ticket.append(practice);
+      ticket.append(practice, done);
       head.querySelector('h2').focus();
     }
 
     $('[data-tr-draw]').addEventListener('click', draw);
+  };
+})(window);
+
+/* repeat.js */
+// Повторение за 5 минут: вопрос, попытка вспомнить, план ответа, честная отметка.
+// Кто и когда повторяется, решают Progress.review (сроки) и Shell.due (очередь на сегодня).
+(function (g) {
+  'use strict';
+  const App = g.App;
+  const SESSION = 6;                                         // столько вопросов укладывается в пять минут
+
+  function daysUntil(key) { return Math.round((new Date(key + 'T12:00:00') - new Date(g.Progress.dayKey() + 'T12:00:00')) / 864e5); }
+  const inDays = (n) => (n <= 0 ? 'сегодня' : n === 1 ? 'завтра' : `через ${n} ${g.Shell.plural(n, 'день', 'дня', 'дней')}`);
+
+  App.initRepeat = function () {
+    const { h, shuffle } = App.ui;
+    const P = g.Progress, Q = g.COURSE.questions;
+    const box = document.querySelector('[data-repeat-box]');
+    const due = () => g.Shell.due(P.state, P.dayKey());
+    const touched = () => [...new Set([...Object.keys(P.state.exam), ...Object.keys(P.state.cards)].map(Number))];
+    const untouched = () => { const seen = new Set(touched()); return g.COURSE.sections.flatMap((s) => Object.keys(Q).map(Number).filter((n) => Q[n].section === s.id)).filter((n) => !seen.has(n)); };
+    const takeNew = (text, quiet) => button(text, () => run(untouched().slice(0, SESSION)), quiet);
+
+    // Когда вернутся остальные: «завтра 3, через 4 дня 2».
+    function schedule() {
+      const byDay = {};
+      const waiting = new Set(due());
+      Object.entries(P.state.cards).forEach(([n, c]) => { if (!waiting.has(+n)) byDay[c.due] = (byDay[c.due] || 0) + 1; });
+      return Object.keys(byDay).sort().slice(0, 4).map((k) => `${inDays(daysUntil(k))} ${byDay[k]}`).join(', ');
+    }
+
+    const button = (text, onclick, quiet) => h('button', { type: 'button', class: quiet ? 'btn' : 'btn-primary', onclick }, text);
+
+    function start() {
+      const list = due(), plan = schedule();
+      box.innerHTML = '';
+      const card = h('section', { class: 'rp-card' });
+      if (list.length) {
+        const n = Math.min(SESSION, list.length);
+        card.append(h('h2', {}, `${g.Shell.plural(list.length, 'Ждёт', 'Ждут', 'Ждут')} ${list.length} ${g.Shell.plural(list.length, 'вопрос', 'вопроса', 'вопросов')}`),
+          h('p', {}, list.length > SESSION ? `За один подход возьмём ${n}, сначала то, что помнится хуже всего.` : 'Хватит на один подход.'),
+          button('Начать', () => run(list.slice(0, SESSION))));
+      } else if (touched().length) {
+        card.append(h('h2', {}, 'На сегодня всё повторено'), h('p', {}, plan ? `Дальше вернутся: ${plan}.` : 'Выученные вопросы вернутся через два дня после отметки «знаю».'),
+          h('div', { class: 'rp-rate' }, untouched().length ? takeNew('Взять новые вопросы') : null, button('Повторить наугад', () => run(shuffle(touched()).slice(0, SESSION)), true)));
+      } else {
+        card.append(h('h2', {}, 'Пока повторять нечего'), h('p', {}, 'Сюда попадают вопросы, которые ты отметил в темах, в билетах или в тренажёре. Можно и сразу проверить себя на первых вопросах курса.'),
+          takeNew('Взять первые шесть вопросов'));
+      }
+      box.append(card);
+      if (list.length && plan) box.append(h('p', { class: 'rp-next' }, `Дальше вернутся: ${plan}.`));
+    }
+
+    function run(list) {
+      const t0 = Date.now(), results = [];
+      const step = (i) => {
+        if (i >= list.length) { finish(list, results, Math.round((Date.now() - t0) / 60000)); return; }
+        const n = list[i], q = Q[n], plan = g.EXAM_PLANS[n];
+        box.innerHTML = '';
+        const dots = h('ol', { class: 'rp-dots', 'aria-hidden': 'true' }, list.map((x, k) => h('li', { class: k < i ? (results[k] ? 'ok' : 'no') : k === i ? 'now' : '' })));
+        const title = h('h2', { tabindex: '-1' }, q.w);
+        const out = h('div', { class: 'rp-plan', hidden: true });
+        const answer = (ok) => { results.push(ok); P.review(n, ok); step(i + 1); };
+        const show = button('Показать план ответа', () => {
+          show.hidden = true; out.hidden = false;
+          const head = h('h3', { tabindex: '-1' }, 'План ответа');
+          out.append(head, h('div', { html: plan.plan }),
+            h('p', {}, h('a', { href: `t-${q.topic}.html#q${n}`, target: '_blank', rel: 'noopener' }, 'Полный ответ с выводом'), ' откроется в новой вкладке.'),
+            h('div', { class: 'rp-rate', role: 'group', 'aria-label': 'Удалось вспомнить?' }, button('Знал', () => answer(true)), button('Не знал', () => answer(false), true)));
+          head.focus({ preventScroll: true });
+        });
+        box.append(dots, h('section', { class: 'rp-card' }, h('p', { class: 'rp-count' }, `Вопрос ${n}, ${i + 1} из ${list.length}`), title,
+          h('p', { class: 'rp-hint' }, 'Вспомни определение, формулировку и главный шаг вывода. Вслух или на листке.'), show, out));
+        title.focus({ preventScroll: true });
+        if (box.getBoundingClientRect().top < 0) box.scrollIntoView();
+      };
+      step(0);
+    }
+
+    function finish(list, results, min) {
+      const ok = results.filter(Boolean).length, left = due().length;
+      box.innerHTML = '';
+      const title = h('h2', { tabindex: '-1' }, ok === list.length ? 'Вспомнил всё' : `Вспомнил ${ok} из ${list.length}`);
+      box.append(h('section', { class: 'rp-card' }, title, h('p', {}, min < 1 ? 'Уложился в минуту.' : `Заняло ${min} ${g.Shell.plural(min, 'минуту', 'минуты', 'минут')}.`),
+        h('ul', { class: 'rp-list' }, list.map((n, i) => h('li', { class: results[i] ? 'ok' : 'no' }, h('a', { href: `t-${Q[n].topic}.html#q${n}` }, `${n}. ${Q[n].w}`), h('span', {}, `вернётся ${inDays(daysUntil(P.state.cards[n].due))}`)))),
+        h('div', { class: 'rp-rate' }, left ? button(`Ещё ${Math.min(SESSION, left)}`, () => run(due().slice(0, SESSION))) : null, h('a', { class: 'btn', href: 'index.html' }, 'На главную'))));
+      title.focus({ preventScroll: true });
+    }
+
+    start();
   };
 })(window);
 
@@ -1784,9 +1992,77 @@
     return () => cancelAnimationFrame(raf);
   }
 
+  // ---------- тащить точку прямо на чертеже ----------
+  // grab(svg, точка, [ползунки], {wrap}) связывает точку (circle или стрелку из arrow) с ползунками, которые её двигают.
+  // Куда поставить ползунки, подбирает сама: пробует шаги всё мельче, пока точка не окажется под пальцем.
+  // wrap: [true, …] — ползунок-угол, после 359° снова 0°.
+  const GRAB_PX = 30;
+  function tipOf(node) {
+    const el = node.el || node;
+    if (el.getAttribute('visibility') === 'hidden') return null;
+    if (node.el) { const [x, y] = (el.querySelector('polygon').getAttribute('points') || '').split(/[ ,]/).map(Number); return isFinite(y) ? [x, y] : null; }
+    return [+el.getAttribute('cx'), +el.getAttribute('cy')];
+  }
+  function toSvg(svg, ev) {
+    const m = svg.getScreenCTM().inverse(), t = ev.touches ? ev.touches[0] : ev;
+    return { x: m.a * t.clientX + m.c * t.clientY + m.e, y: m.b * t.clientX + m.d * t.clientY + m.f, k: m.a };
+  }
+  function grab(svg, node, sliders, { wrap = [] } = {}) {
+    if (!svg.grabs) initGrab(svg);
+    (node.el || node).classList.add('grab-dot');
+    svg.grabs.push({ node, sliders, wrap });
+  }
+  function pull({ node, sliders, wrap }, x, y) {
+    const put = (i, v) => { const { input } = sliders[i]; if (+input.value !== v) { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); } return +input.value; };
+    const miss = () => { const p = tipOf(node); return p ? Math.hypot(p[0] - x, p[1] - y) : Infinity; };
+    const lim = sliders.map(({ input }) => ({ lo: +input.min, hi: +input.max, step: +input.step || 1 }));
+    let best = miss();
+    for (let part = 12; part <= 12 * 1024 && best > 0.4; part *= 2) {
+      let fine = true;
+      sliders.forEach((sl, i) => {
+        const { lo, hi, step } = lim[i], h = Math.max(step, (hi - lo) / part);
+        if (h > step) fine = false;
+        for (const dir of [1, -1]) {
+          for (let go = 0; go < 6; go++) {
+            const was = +sl.input.value;
+            let v = was + dir * h;
+            if (wrap[i]) { const span = hi - lo + step; v = lo + ((((v - lo) % span) + span) % span); }
+            const now = put(i, Math.min(hi, Math.max(lo, v)));
+            const m = now === was ? Infinity : miss();
+            if (m < best - 1e-6) best = m; else { put(i, was); break; }
+          }
+        }
+      });
+      if (fine) break;
+    }
+  }
+  function initGrab(svg) {
+    svg.grabs = [];
+    svg.classList.add('can-grab');
+    const near = (ev) => {
+      const p = toSvg(svg, ev); let hit = null, d0 = GRAB_PX * p.k;
+      for (const h of svg.grabs) { const t = tipOf(h.node); if (!t) continue; const d = Math.hypot(t[0] - p.x, t[1] - p.y); if (d < d0) { d0 = d; hit = h; } }
+      return hit;
+    };
+    let held = null, last = null, raf = 0;
+    const move = () => { raf = 0; if (held && last) pull(held, last.x, last.y); };
+    // Палец на точке двигает точку, палец мимо точки листает страницу.
+    svg.addEventListener('touchstart', (ev) => { if (ev.touches.length === 1 && near(ev)) ev.preventDefault(); }, { passive: false });
+    svg.addEventListener('pointerdown', (ev) => { if (ev.button) return; held = near(ev); if (!held) return; ev.preventDefault(); last = toSvg(svg, ev); svg.setPointerCapture(ev.pointerId); svg.classList.add('is-held'); });
+    svg.addEventListener('pointermove', (ev) => {
+      if (!held) { if (ev.pointerType === 'mouse') svg.classList.toggle('near-dot', !!near(ev)); return; }
+      last = toSvg(svg, ev); if (!raf) raf = requestAnimationFrame(move);
+    });
+    const drop = () => { if (held) move(); held = null; svg.classList.remove('is-held'); };
+    svg.addEventListener('pointerup', drop); svg.addEventListener('pointercancel', drop);
+    const note = svg.parentNode.querySelector('.demo-note'), tip = document.createElement('p');
+    tip.className = 'demo-grab'; tip.textContent = 'Светящиеся точки можно тащить прямо на чертеже.';
+    if (note) note.after(tip); else svg.before(tip);
+  }
+
   const f = (x, d = 2) => (Math.abs(x) < 1e-9 ? '0' : x.toFixed(d).replace('-', '−').replace('.', ','));
 
-  g.DemoKit = { s, arrow, label, frame, slider, button, readout, animate, f };
+  g.DemoKit = { s, arrow, label, frame, slider, button, readout, animate, grab, f };
   g.DEMOS = g.DEMOS || {};
 })(window);
 
@@ -1970,6 +2246,7 @@
     });
     K.button(buttons, 'M в +∞', () => fly(3));
     K.button(buttons, 'M в −∞', () => fly(-3));
+    K.grab(svg, ptM, [sl]);
     draw();
   };
 })(window);
@@ -2194,6 +2471,7 @@
       stop = K.animate(6000, (t) => { st.x0 = a + (b - a) * t; sl.set(st.x0); draw(); });
     });
     setRange();
+    K.grab(svg, pt, [sl]);
     draw();
   };
 })(window);
@@ -2596,7 +2874,7 @@
     K.button(buttons, 'знак Δx', () => { st.sign = -st.sign; slD.set(st.s); draw(); });
     const zb = K.button(buttons, 'лупа: выкл', () => {
       st.zoom = !st.zoom; zb.textContent = st.zoom ? 'лупа: вкл' : 'лупа: выкл';
-      zb.setAttribute('aria-pressed', String(st.zoom)); draw();
+      zb.setAttribute('aria-pressed', String(st.zoom)); dragOff(st.zoom); draw();
     });
     zb.setAttribute('aria-pressed', 'false');
     K.button(buttons, 'другая функция', () => {
@@ -2607,6 +2885,14 @@
       slX.input.min = r[0]; slX.input.max = r[1]; slX.set(st.x0); slD.set(st.s);
       draw();
     });
+    K.grab(svg, p0, [slX]); K.grab(svg, p1, [slD]);
+    // с лупой точки стоят на экране на месте, тащить их некуда
+    const dots = svg.grabs;
+    const dragOff = (off) => {
+      svg.grabs = off ? [] : dots;
+      for (const p of [p0, p1]) p.classList.toggle('grab-dot', !off);
+      el.querySelector('.demo-grab').style.display = off ? 'none' : '';
+    };
     draw();
   };
 })(window);
@@ -2791,6 +3077,7 @@
       });
     });
 
+    K.grab(svg, pL, [hSlider]); K.grab(svg, pR, [hSlider]);
     choose(2);
   };
 })(window);
@@ -2935,6 +3222,12 @@
       playBtn.textContent = st.playing ? 'Пауза' : 'Пустить точку';
     });
     K.button(buttons, 'Окружность (ε = 0)', () => { st.e = 0; eSlider.set(0); draw(); });
+
+    K.grab(svg, dotM, [tSlider], { wrap: [true] });
+    // взяли точку пальцем: бег останавливаем, иначе она уезжает из-под пальца
+    svg.addEventListener('pointerdown', () => {
+      if (svg.classList.contains('is-held')) { st.playing = false; playBtn.textContent = 'Пустить точку'; }
+    });
 
     draw();
     requestAnimationFrame(tick);
@@ -3160,7 +3453,7 @@
     const marks = K.s('g', {}, plot);
     const pt = K.s('circle', { r: 6.5, fill: 'var(--fig-c)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
     const line = K.s('g', {}, svg); // ось знаков
-    const axPt = K.s('circle', { r: 5, fill: 'var(--fig-c)', stroke: 'var(--bg)', 'stroke-width': 2 }, svg);
+    const axPt = K.s('circle', { r: 7, fill: 'var(--fig-c)', stroke: 'var(--bg)', 'stroke-width': 2 }, svg);
 
     const st = { fi: 0, x: -1.8 };
     const show = K.readout(read, { fn: 'f(x) =', x: 'x =', fx: 'f(x) =', d: 'f′(x) =', mono: 'здесь f' });
@@ -3285,6 +3578,7 @@
       stop();
       stop = K.animate(7000, (k) => setT(0.03 + 0.94 * k));
     });
+    K.grab(svg, pt, [sl]); K.grab(svg, axPt, [sl]);
     setT(0.12);
   };
 })(window);
@@ -3566,8 +3860,9 @@
     const bPar = K.button(modes, 'Чётность: отразить график', () => setMode('parity'));
     const bInv = K.button(modes, 'Обратная: отразить в y = x', () => setMode('inverse'));
     mark(bPar, false); mark(bInv, false);
-    K.slider(controls, { label: 'x₀', min: -6, max: 6, step: 0.1, value: st.x0, show: (v) => K.f(v, 1) }, (v) => { st.x0 = v; draw(); });
+    const x0Slider = K.slider(controls, { label: 'x₀', min: -6, max: 6, step: 0.1, value: st.x0, show: (v) => K.f(v, 1) }, (v) => { st.x0 = v; draw(); });
 
+    K.grab(svg, dotM, [x0Slider]);
     pick(FUNCS[0]);
   };
 })(window);
@@ -4131,6 +4426,7 @@
       draw();
     });
     bConj.setAttribute('aria-pressed', 'false');
+    K.grab(svg, dot, [su]);
     K.button(buttons, 'M на другую ветвь', () => { st.left = !st.left; draw(); });
     K.button(buttons, 'Равносторонняя: b = a', () => { st.b = st.a; sb.set(st.b); draw(); });
     K.button(buttons, 'Вернуть пример', () => {
@@ -4221,6 +4517,8 @@
       st.s = 1; draw();
       say({ msg: 'Строки матрицы стали пропорциональны. Определитель 0, буква легла на прямую.' });
     });
+    // конец стрелки — столбец матрицы
+    K.grab(svg, e1, [sliders.a, sliders.c]); K.grab(svg, e2, [sliders.b, sliders.d]);
     draw();
   };
 })(window);
@@ -4307,7 +4605,7 @@
     const vTop = K.s('line', { stroke: 'var(--fig-ink)', 'stroke-width': 1, 'stroke-dasharray': '2 4', opacity: '.6' }, svg);
     const vBot = K.s('line', { stroke: 'var(--fig-ink)', 'stroke-width': 1, 'stroke-dasharray': '2 4', opacity: '.6' }, svg);
     const pr = K.s('circle', { r: 6, fill: 'var(--fig-a)', stroke: 'var(--bg)', 'stroke-width': 2 }, bot);
-    const pd = K.s('circle', { r: 5, fill: 'var(--fig-c)', stroke: 'var(--bg)', 'stroke-width': 2 }, bot);
+    const pd = K.s('circle', { r: 7, fill: 'var(--fig-c)', stroke: 'var(--bg)', 'stroke-width': 2 }, bot);
     const lab = (cls, x, y, txt) => { const t = K.label(svg, cls, txt); t.setAttribute('x', x); t.setAttribute('y', y); return t; };
     lab('lbl-a', L0 + 8, TOP[0] + 18, 'f(x)');
     lab('lbl-b', L0 + 52, TOP[0] + 18, 'g(x)');
@@ -4427,6 +4725,7 @@
       return b;
     });
     K.button(buttons, 'x → x₀', go);
+    K.grab(svg, pr, [sl]); K.grab(svg, pd, [sl]);
     draw();
   };
 })(window);
@@ -4860,6 +5159,8 @@
     sl.c = K.slider(controls, { label: 'c', min: -12, max: 12, step: 1, value: st.c, show: minus }, (v) => { st.c = v; draw(); });
     sl.px = K.slider(controls, { label: 'x̃ точки P', min: -6, max: 6, step: 1, value: st.px, show: minus }, (v) => { st.px = v; draw(); });
     sl.py = K.slider(controls, { label: 'ỹ точки P', min: -6, max: 6, step: 1, value: st.py, show: minus }, (v) => { st.py = v; draw(); });
+
+    K.grab(svg, dotP, [sl.px, sl.py]);
 
     const preset = (vals) => {
       Object.assign(st, vals);
@@ -5411,7 +5712,7 @@
     }
 
     const mSlider = K.slider(controls, { label: 'положение M', min: -1, max: 1, step: 0.01, value: st.s, show: (v) => num(v * vMax()) }, (v) => { st.s = v; hideRay(); draw(); });
-    K.slider(controls, { label: 'параметр p', min: 0.5, max: 4, step: 0.5, value: st.p, show: num }, (v) => { st.p = v; mSlider.set(st.s); hideRay(); draw(); });
+    const pSlider = K.slider(controls, { label: 'параметр p', min: 0.5, max: 4, step: 0.5, value: st.p, show: num }, (v) => { st.p = v; mSlider.set(st.s); hideRay(); draw(); });
 
     FORMS.forEach((form, i) => K.button(buttons, form.name, () => {
       st.form = i; hideRay(); draw();
@@ -5419,6 +5720,7 @@
       say({ msg: `${form.name}: ветви ${where}, фокус внутри ветвей на p/2 от вершины, директриса на p/2 с другой стороны.` });
     }));
     K.button(buttons, 'Пустить луч вдоль оси', shootRay);
+    K.grab(svg, dotM, [mSlider]); K.grab(svg, dotF, [pSlider]);
     draw();
   };
 })(window);
@@ -5820,6 +6122,9 @@
     mk('a', 'a (при x)', -6, 6, 1); mk('b', 'b (при y)', -6, 6, 1); mk('c', 'c (при z)', -6, 6, 1); mk('d', 'd (свободный член)', -12, 12, 1);
     mk('px', 'x̃ точки P', -3, 4, 0.5); mk('py', 'ỹ точки P', -3, 4, 0.5); mk('pz', 'z̃ точки P', -3, 4, 0.5);
 
+    // P тащится по экрану вдоль осей y и z, x̃ остаётся ползунку
+    K.grab(svg, pDot, [sl.py, sl.pz]);
+
     // ползунок с шагом 0,5 округлит точное значение, поэтому подпись пишем сами
     const setExact = (key, x) => { sl[key].set(x); const o = sl[key].input.parentNode.querySelector('output'); if (o) o.textContent = minus(nf(x)); };
 
@@ -5965,8 +6270,14 @@
     const sr = K.slider(controls, { label: 'полярный радиус r', min: 0, max: R, step: 0.1, value: st.r, show: (v) => f(v, 1) }, (v) => { stop(); st.r = v; draw(); });
     const sf = K.slider(controls, { label: 'полярный угол φ', min: 0, max: 359, step: 1, value: st.deg, show: (v) => `${v}°` }, (v) => { stop(); st.deg = v; draw(); });
 
+    K.grab(svg, dot, [sr, sf], { wrap: [false, true] });
+    // после перетаскивания браузер шлёт ещё и щелчок, его пропускаем
+    let held = null;
+    svg.addEventListener('pointerdown', (ev) => { held = svg.classList.contains('is-held') ? [ev.clientX, ev.clientY] : null; });
+
     // щелчок по сетке: (x, y) → (r, φ)
     svg.addEventListener('click', (ev) => {
+      if (held && Math.hypot(ev.clientX - held[0], ev.clientY - held[1]) > 4) return;
       const m = svg.getScreenCTM();
       if (!m) return;
       const pt = svg.createSVGPoint();
@@ -6203,9 +6514,13 @@
       eCells.forEach((c) => { c.style.display = isSin ? 'none' : ''; });
       bSin.setAttribute('aria-pressed', String(isSin));
       bE.setAttribute('aria-pressed', String(!isSin));
+      // точка на скрытом графике не должна ловить палец
+      dotE.setAttribute('visibility', isSin ? 'hidden' : 'visible');
+      el.querySelector('.demo-grab').style.display = isSin ? 'none' : '';
       if (isSin) drawSin(); else drawE();
     }
 
+    K.grab(svg, dotE, [slN]);
     drawSin();
     drawE();
     setMode(mode);
@@ -6292,8 +6607,8 @@
     const chord = K.s('line', { stroke: 'var(--fig-b)', 'stroke-width': 2.4, 'stroke-dasharray': '9 6' }, plot);
     const tang = K.s('g', { stroke: 'var(--fig-c)', 'stroke-width': 2.2 }, plot);
     const marks = K.s('g', {}, plot);
-    const ptA = K.s('circle', { r: 5.5, fill: 'var(--fig-b)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
-    const ptB = K.s('circle', { r: 5.5, fill: 'var(--fig-b)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
+    const ptA = K.s('circle', { r: 7, fill: 'var(--fig-b)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
+    const ptB = K.s('circle', { r: 7, fill: 'var(--fig-b)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
     const lA = K.label(svg, 'lbl-b', 'A'), lB = K.label(svg, 'lbl-b', 'B');
     for (const t of [lA, lB]) t.setAttribute('font-weight', '700');
 
@@ -6402,6 +6717,7 @@
       draw();
     });
     rb.setAttribute('aria-pressed', 'false');
+    K.grab(svg, ptA, [slA]); K.grab(svg, ptB, [slB]);
     draw();
   };
 })(window);
@@ -6834,7 +7150,7 @@
     const lDx = K.label(svg, 'lbl-d', 'Δx'), lDy = K.label(svg, 'lbl-d', 'Δy');
     for (const t of [l0, l1, lDx, lDy]) t.setAttribute('font-weight', '700');
 
-    const st = { fi: 0, x0: FUNCS[0].x0, t: 0.75 };
+    const st = { fi: 0, x0: FUNCS[0].x0, t: 0.6 };
     const show = K.readout(read, {
       fn: 'f(x) =', x0: 'x₀ =', dx: 'Δx =', dy: 'Δy = f(x₀ + Δx) − f(x₀) =', k: 'наклон секущей Δy/Δx =', d: 'f′(x₀) =',
     });
@@ -6942,6 +7258,7 @@
     });
     K.button(buttons, 'Δx → 0 справа', () => squeeze(1));
     K.button(buttons, 'Δx → 0 слева', () => squeeze(-1));
+    K.grab(svg, p0, [x0sl]); K.grab(svg, p1, [dxsl]);
     draw();
   };
 })(window);
@@ -7256,8 +7573,8 @@
     }
 
     let stop = () => {};
-    K.slider(controls, { label: 'x₀', min: -1.5, max: 1.5, step: 0.1, value: st.x0, show: (v) => num(v, 2) }, (v) => { st.x0 = v; draw(); });
-    K.slider(controls, { label: 'y₀', min: -1.5, max: 1.5, step: 0.1, value: st.y0, show: (v) => num(v, 2) }, (v) => { st.y0 = v; draw(); });
+    const sx0 = K.slider(controls, { label: 'x₀', min: -1.5, max: 1.5, step: 0.1, value: st.x0, show: (v) => num(v, 2) }, (v) => { st.x0 = v; draw(); });
+    const sy0 = K.slider(controls, { label: 'y₀', min: -1.5, max: 1.5, step: 0.1, value: st.y0, show: (v) => num(v, 2) }, (v) => { st.y0 = v; draw(); });
     const sdx = K.slider(controls, { label: 'Δx (точка M)', min: -1.2, max: 1.2, step: 0.02, value: st.dx, show: (v) => num(v, 2) }, (v) => { stop(); st.dx = v; draw(); });
     const sdy = K.slider(controls, { label: 'Δy (точка M)', min: -1.2, max: 1.2, step: 0.02, value: st.dy, show: (v) => num(v, 2) }, (v) => { stop(); st.dy = v; draw(); });
 
@@ -7290,8 +7607,14 @@
       });
     });
 
+    K.grab(svg, pm, [sdx, sdy]); K.grab(svg, p0, [sx0, sy0]);
+    // после перетаскивания браузер шлёт ещё и щелчок, его пропускаем
+    let held = null;
+    svg.addEventListener('pointerdown', (ev) => { held = svg.classList.contains('is-held') ? [ev.clientX, ev.clientY] : null; });
+
     // Щелчок по карте ставит точку M.
     svg.addEventListener('click', (e) => {
+      if (held && Math.hypot(e.clientX - held[0], e.clientY - held[1]) > 4) return;
       const r = svg.getBoundingClientRect();
       const u = XL + ((e.clientX - r.left) / r.width) * W / SC;
       const v = YT - ((e.clientY - r.top) / r.height) * H / SC;
@@ -7405,8 +7728,8 @@
     const gap = K.s('line', { stroke: 'var(--fig-d)', 'stroke-width': 3, 'stroke-linecap': 'round' }, plot);
     const vx0 = K.s('line', { stroke: 'var(--fig-soft)', 'stroke-width': 1.2, 'stroke-dasharray': '3 4' }, plot);
     const pt0 = K.s('circle', { r: 6, fill: 'var(--fig-a)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
-    const ptF = K.s('circle', { r: 5, fill: 'var(--fig-b)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
-    const ptP = K.s('circle', { r: 5, fill: 'var(--fig-c)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
+    const ptF = K.s('circle', { r: 7, fill: 'var(--fig-b)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
+    const ptP = K.s('circle', { r: 7, fill: 'var(--fig-c)', stroke: 'var(--bg)', 'stroke-width': 2 }, plot);
     const l0 = K.label(svg, 'lbl-a', 'x0');
     const lx = K.label(svg, 'lbl-d', 'x');
     for (const t of [l0, lx]) t.setAttribute('font-weight', '700');
@@ -7507,6 +7830,7 @@
       });
     });
     sx.set(st.x);
+    K.grab(svg, pt0, [s0]); K.grab(svg, ptF, [sx]); K.grab(svg, ptP, [sx]);
     draw();
   };
 })(window);
@@ -7727,6 +8051,7 @@
     });
 
     svg.addEventListener('click', (ev) => {
+      if (held && Math.hypot(ev.clientX - held[0], ev.clientY - held[1]) > 4) return;
       if (FUNCS[st.fi].locked || !win || !svg.getScreenCTM()) return;
       const pt = svg.createSVGPoint();
       pt.x = ev.clientX; pt.y = ev.clientY;
@@ -7736,6 +8061,12 @@
       st.y0 = win[3] - ((p.y - M) / S) * (win[3] - win[2]);
       draw();
     });
+
+    // конец стрелки: направление и длина шага
+    K.grab(svg, vec, [slA, slR], { wrap: [true, false] });
+    // после перетаскивания браузер шлёт ещё и щелчок, точку на карте он переносить не должен
+    let held = null;
+    svg.addEventListener('pointerdown', (ev) => { held = svg.classList.contains('is-held') ? [ev.clientX, ev.clientY] : null; });
 
     setPoint();
     slA.set(st.phi);
@@ -7858,6 +8189,7 @@
       const fits = Math.abs(2 * st.ax) <= 4 && Math.abs(2 * st.ay) <= 4;
       setAll(fits ? { bx: 2 * st.ax, by: 2 * st.ay } : { bx: -st.ax, by: -st.ay });
     });
+    K.grab(svg, va, [sl.ax, sl.ay]); K.grab(svg, vb, [sl.bx, sl.by]); K.grab(svg, vl, [sl.lam]);
     draw();
   };
 })(window);
@@ -8091,10 +8423,12 @@
       });
     }
 
-    K.slider(controls, { label: 'угол φ от a к b', min: -180, max: 180, step: 5, value: st.phi, show: (v) => `${v}°` }, (v) => { st.phi = v; draw(); });
-    K.slider(controls, { label: '|a|', min: 0.5, max: 3, step: 0.5, value: st.la, show: (v) => K.f(v, 1) }, (v) => { st.la = v; draw(); });
-    K.slider(controls, { label: '|b|', min: 0.5, max: 3, step: 0.5, value: st.lb, show: (v) => K.f(v, 1) }, (v) => { st.lb = v; draw(); });
+    const slPhi = K.slider(controls, { label: 'угол φ от a к b', min: -180, max: 180, step: 5, value: st.phi, show: (v) => `${v}°` }, (v) => { st.phi = v; draw(); });
+    const slA = K.slider(controls, { label: '|a|', min: 0.5, max: 3, step: 0.5, value: st.la, show: (v) => K.f(v, 1) }, (v) => { st.la = v; draw(); });
+    const slB = K.slider(controls, { label: '|b|', min: 0.5, max: 3, step: 0.5, value: st.lb, show: (v) => K.f(v, 1) }, (v) => { st.lb = v; draw(); });
     K.button(buttons, 'Поменять a и b местами', () => { st.swap = !st.swap; draw(); });
+    // после перестановки стрелками управляют другие ползунки, поэтому даём все три: лишние ничего не сдвинут
+    for (const v of [va, vb]) K.grab(svg, v, [slPhi, slA, slB], { wrap: [true] });
     draw();
   };
 })(window);
@@ -8151,9 +8485,10 @@
           : 'Угол тупой: проекция смотрит назад, произведение отрицательное.' });
     }
 
-    K.slider(controls, { label: 'угол φ', min: 0, max: 180, step: 5, value: st.phi, show: (v) => `${v}°` }, (v) => { st.phi = v; draw(); });
-    K.slider(controls, { label: '|a|', min: 1, max: 5, step: 0.5, value: st.la, show: (v) => K.f(v, 1) }, (v) => { st.la = v; draw(); });
-    K.slider(controls, { label: '|b|', min: 1, max: 5, step: 0.5, value: st.lb, show: (v) => K.f(v, 1) }, (v) => { st.lb = v; draw(); });
+    const slPhi = K.slider(controls, { label: 'угол φ', min: 0, max: 180, step: 5, value: st.phi, show: (v) => `${v}°` }, (v) => { st.phi = v; draw(); });
+    const slA = K.slider(controls, { label: '|a|', min: 1, max: 5, step: 0.5, value: st.la, show: (v) => K.f(v, 1) }, (v) => { st.la = v; draw(); });
+    const slB = K.slider(controls, { label: '|b|', min: 1, max: 5, step: 0.5, value: st.lb, show: (v) => K.f(v, 1) }, (v) => { st.lb = v; draw(); });
+    K.grab(svg, va, [slPhi, slA]); K.grab(svg, vb, [slB]);
     draw();
   };
 })(window);
@@ -8265,6 +8600,7 @@
       stopAnim(); st.t = st.t >= 2 ? -2 : st.t + 1; stt.set(st.t); draw();
       say({ msg: 'Конец c сдвинулся параллельно дну. Высота та же, объём не изменился.' });
     });
+    K.grab(svg, vc, [sh, stt]);
     draw();
   };
 })(window);
